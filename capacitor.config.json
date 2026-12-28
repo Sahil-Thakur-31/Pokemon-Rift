@@ -1,0 +1,7 @@
+{
+  "appId": "com.pokemonrift.game",
+  "appName": "Pokémon Rift",
+  "webDir": "public",
+  "server": { "androidScheme": "http", "cleartext": true },
+  "android": { "allowMixedContent": true, "backgroundColor": "#0c101e" }
+}

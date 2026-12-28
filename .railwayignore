@@ -1,0 +1,10 @@
+# Only what the server needs is uploaded. Accounts (data/) and the Android project must never be.
+*
+!Dockerfile
+!railway.json
+!package.json
+!package-lock.json
+!server
+!server/**
+!public
+!public/**

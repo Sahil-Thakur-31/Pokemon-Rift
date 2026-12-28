@@ -1,0 +1,20 @@
+// Pokémon Rift: start-up. Runs last.
+// Loaded as a classic script; the files share one global scope, in the order index.html lists them.
+$('#modal').onclick=e=>{if(e.target===$('#modal'))closeModal()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal')?.classList.contains('on'))closeModal()});
+startNet();
+// lead in online: S.phase lead uses act -1, legalSwitches excludes act; fine since act=-1
+render();
+// The boot screen (name, version, credit). The scripts block the first paint, so the overlay has not been
+// drawn yet at this point; fading it synchronously now would hide it before the WebView ever shows it.
+// Defer the fade (a setTimeout yields a paint) and keep it up long enough to read on a real device.
+{const bt=$('#boot');if(bt){const shown=Date.now()-(window.__bootAt||Date.now());
+ setTimeout(()=>{bt.classList.add('out');setTimeout(()=>bt.remove(),400)},Math.max(600,1100-shown))}}
+// An online battle that was cut short by closing the app can be picked up again.
+offerRejoin();
+setInterval(()=>{if(B?.online&&B.live&&NET.game?.rec)keepBattle(NET.game)},4000);
+addEventListener('storage',e=>{if(e.key==='ca6_online')battleMoved()});
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&window.self===window.top&&!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()))navigator.serviceWorker.register('sw.js').catch(()=>{});
+// Home keeps its clock-based lines fresh (the daily puzzle's countdown, "x min ago", cups nearby): on returning to the app and once a minute.
+{const homeTick=()=>{if(!document.hidden&&view==='home'&&!$('#modal')?.classList.contains('on')&&!CSEL.el&&!document.activeElement?.matches?.('input,textarea'))render()};
+ document.addEventListener('visibilitychange',homeTick);setInterval(homeTick,60e3)}

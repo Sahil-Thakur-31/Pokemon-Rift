@@ -1,0 +1,18 @@
+node_modules/
+*.log
+.DS_Store
+
+# Trainer accounts
+/data/
+
+# Signing key and password: never commit these
+/android/keystore/
+*.jks
+*.keystore
+*KEYSTORE_PASSWORD*
+
+# Built files
+/dist/
+*.apk
+*.aab
+/android/app/src/main/assets/public/
