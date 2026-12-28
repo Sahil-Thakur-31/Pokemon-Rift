@@ -2829,5 +2829,7 @@ body:not([data-view=account]) footer{display:none}
 .guideIco{display:grid;place-items:center;width:72px;height:72px;border-radius:22px;background:linear-gradient(140deg,#ffcf6b,#e08a1e);color:#1a1205}.guideIco .ico{width:36px;height:36px}
 .guideDots{display:flex;gap:6px;margin:4px 0}.guideDots i{width:8px;height:8px;border-radius:9px;background:#ffffff26}.guideDots i.on{width:22px;background:var(--gold)}
 #app:focus,#modalc:focus{outline:none}
+/* Phone keyboard open: the tab bar makes room for the box being typed in. */
+@media(max-width:780px){body.kbd .tabs{display:none}body.kbd{padding-bottom:0}}
 /* With larger text, a rule's name sits above its choices instead of beside them. */
 [data-text=big] .setSeg{display:grid;grid-template-columns:1fr;gap:6px}[data-text=big] .setSeg .segLabel{white-space:normal}[data-text=big] .segBtns button{padding-inline:2px}

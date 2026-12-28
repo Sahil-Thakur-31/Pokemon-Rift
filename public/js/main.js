@@ -11,6 +11,11 @@ render();
 // Defer the fade (a setTimeout yields a paint) and keep it up long enough to read on a real device.
 {const bt=$('#boot');if(bt){const shown=Date.now()-(window.__bootAt||Date.now());
  setTimeout(()=>{bt.classList.add('out');setTimeout(()=>bt.remove(),400)},Math.max(600,1100-shown))}}
+// Phones: the keyboard makes the page shorter, and the tab bar would sit on top of it, over the box being typed in. While the keyboard is
+// open the bar steps aside and the box is kept in sight. (Back closes the keyboard but leaves the box focused, so the height decides.)
+{const vv=window.visualViewport;let full=0,wide=0;const kbd=()=>{const h=vv?vv.height*vv.scale:innerHeight;if(innerWidth!==wide){wide=innerWidth;full=0}full=Math.max(full,h);
+ const e=document.activeElement,typing=!!e?.matches?.('input:not([type=checkbox]):not([type=range]):not([type=file]),textarea'),on=typing&&h<full-150,was=document.body.classList.contains('kbd');document.body.classList.toggle('kbd',on);if(on&&!was)requestAnimationFrame(()=>e.scrollIntoView({block:'center'}))};
+ if(vv){kbd();vv.addEventListener('resize',kbd);document.addEventListener('focusin',kbd);document.addEventListener('focusout',()=>setTimeout(kbd,50))}}
 // An online battle that was cut short by closing the app can be picked up again.
 offerRejoin();
 if(guideDue())setTimeout(()=>{if(!$('#modal').classList.contains('on')&&view==='home')guideOpen()},1300);

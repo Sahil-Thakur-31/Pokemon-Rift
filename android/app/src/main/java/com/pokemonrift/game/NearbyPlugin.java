@@ -12,7 +12,11 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
@@ -123,10 +127,20 @@ public class NearbyPlugin extends Plugin {
     /** Saves a text file (the game's backup) where the player chooses. Resolves with saved: false when they step back. */
     @PluginMethod
     public void saveFile(PluginCall call) {
-        if (call.getString("text") == null) {
+        String text = call.getString("text");
+        if (text == null) {
             call.reject("Nothing to save");
             return;
         }
+        // While the file picker is open Capacitor keeps the call in the app's saved state, which Android limits to about 1 MB and
+        // closes the app over. A long backup is bigger than that, so its text waits in a private file and leaves the call.
+        try (OutputStream o = new FileOutputStream(waiting())) {
+            o.write(text.getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            call.reject("The phone has no room for the backup");
+            return;
+        }
+        call.getData().remove("text");
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("application/json");
@@ -134,8 +148,14 @@ public class NearbyPlugin extends Plugin {
         try {
             startActivityForResult(call, i, "fileChosen");
         } catch (Exception e) {
+            waiting().delete();
             call.reject("This phone has no app for saving files");
         }
+    }
+
+    /** The backup's text while the player picks a place for it. */
+    private File waiting() {
+        return new File(getContext().getCacheDir(), "backup-waiting.json");
     }
 
     @ActivityCallback
@@ -144,18 +164,24 @@ public class NearbyPlugin extends Plugin {
         Uri to = result.getData() == null ? null : result.getData().getData();
         JSObject r = new JSObject();
         if (result.getResultCode() != Activity.RESULT_OK || to == null) {
+            waiting().delete();
             r.put("saved", false);
             call.resolve(r);
             return;
         }
-        try (OutputStream o = getContext().getContentResolver().openOutputStream(to, "wt")) {
+        try (InputStream in = new FileInputStream(waiting()); OutputStream o = getContext().getContentResolver().openOutputStream(to, "wt")) {
             if (o == null) throw new IOException("No access");
-            o.write(call.getString("text", "").getBytes(StandardCharsets.UTF_8));
+            byte[] part = new byte[16384];
+            for (int n; (n = in.read(part)) > 0; ) o.write(part, 0, n);
+            o.flush();
             r.put("saved", true);
-            call.resolve(r);
         } catch (Exception e) {
             call.reject("The file could not be written: " + e.getMessage());
+            return;
+        } finally {
+            waiting().delete();
         }
+        call.resolve(r);
     }
 
     /** The broadcast address of each Wi-Fi or hotspot network. Mobile data has none, so it is left out. */
