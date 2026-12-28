@@ -12,7 +12,6 @@
     "pokemon:import": "node scripts/import-pokemon.js",
     "pokemon:test": "node scripts/test-pokemon.js",
     "moves:test": "node scripts/test-moves.js",
-    "accounts:test": "node scripts/test-accounts.js",
     "online:test": "node scripts/test-online.js",
     "lan:player": "node scripts/lan-player.js",
     "items:test": "node scripts/test-items.js",

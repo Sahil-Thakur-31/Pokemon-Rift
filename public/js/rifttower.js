@@ -63,7 +63,8 @@ const towerLive=()=>B?.live&&B.mode?.k==='tower';
 // A floor battle that was going when the app closed.
 const towerPaused=r=>r.phase==='ready'&&!towerLive()&&!!r.live?.rec?.acts;
 // Full-HP condition for a fresh build. Every floor is fought at level 100, whatever the Rules say.
-function towerFull(b){const m=mkMon(sanitizeBuild(b),100);return{hp:m.maxhp,maxhp:m.maxhp,status:null,slp:0,tox:0,pp:m.pp.slice()};}
+// With "Official stats only" on, edited stats don't count here either, as in the battle itself.
+function towerFull(b){const x=sanitizeBuild(b);if(cfg.std)x.bs=[...SP[x.sp].bs];const m=mkMon(x,100);return{hp:m.maxhp,maxhp:m.maxhp,status:null,slp:0,tox:0,pp:m.pp.slice()};}
 // What a Pokémon takes to the next floor. A form or Transform it ended the battle in is undone: its own HP scale and its own moves' PP.
 function towerCond(b,m){return{...towerScaleHp(m.hp,m.maxhp,towerFull(b).maxhp),status:m.status||null,slp:m.slp|0,tox:m.tox|0,pp:(m.original?.pp||m.pp||[]).slice()};}
 // Record the highest floor reached, overall and per difficulty.
@@ -90,13 +91,14 @@ function towerBattle(){if(towerLive()){view='battle';render();return}const r=tow
  r.reached=Math.max(r.reached||0,r.floor);towerMark(r,r.floor);towerSet(r);
  // A floor battle that was going when the app closed carries on from its last turn (or counts, if that turn ended it).
  if(r.live?.rec&&!RECORD_OK(r.live.rec.v)){r.live=null;towerSet(r);modal('<h3>Battle restarts</h3><p>The game was updated while this floor was paused, so the battle starts again from the beginning. Your team is as it was.</p><button id="mclose">OK</button>');}
- if(r.live?.bid&&r.live.rec?.acts){let S;try{S=rpStateAt(r.live.rec,r.live.rec.acts.length);}catch{S=null;}
-  if(S&&S.phase==='over'){towerAfter(S,r.live.bid);render();return;}
-  if(S)return towerFight(r,S,r.live);}
+ if(r.live?.bid&&r.live.rec?.acts){let sv;try{sv=soloBuild(r.live.rec);}catch{sv=null;}
+  if(sv)return towerFight(r,sv,r.live);}
  return towerFight(r,null,null);}
-function towerFight(r,state,live){const st=towerScale(r.floor),foe=r.foe,mine=r.team.map(sanitizeBuild),bid=live?.bid||Date.now();if(!live){r.live={bid};towerSet(r);}
+// The HP carried, on today's scale (the "Official stats only" rule can change between floors).
+const towerCarry=r=>r.team.map((b,i)=>{const c=r.carry?.[i],f=towerFull(b);return!c?f:c.maxhp===f.maxhp?c:{...c,...towerScaleHp(c.hp,c.maxhp,f.maxhp)}});
+function towerFight(r,sv,live){const state=sv?.state,st=towerScale(r.floor),foe=r.foe,mine=r.team.map(sanitizeBuild),bid=live?.bid||Date.now();if(!live){r.live={bid};towerSet(r);}
  const keep=()=>{const x=towerGet();if(x.phase==='ready'&&x.live?.bid===bid&&B?.rec){x.live={bid,rec:B.rec};towerSet(x);}};
- startBattle({mine,foe:foe.team.map(sanitizeBuild),name:foe.name,state,rec:live?.rec,carry:r.carry,
+ startBattle({mine,foe:foe.team.map(sanitizeBuild),name:foe.name,...sv,carry:sv?null:towerCarry(r),
   cfg:{fmt:1,size:6,ban:[],bag:0,lvl:100,rotate:true,every:st.every,surge:st.surge,clearHz:st.clearHz,keepScreens:st.keepScreens,diff:st.diff,pool:FIELDS.map((_,i)=>i)},
   intro:state?`Rift Tower, floor ${r.floor}: back to your battle with ${foe.name}.`:`Rift Tower, floor ${r.floor}${st.boss?' — a Guardian blocks the climb':st.specialist?' — a type gym':st.elite?' — an elite trainer':''}: ${foe.name}${foe.title?', '+foe.title+',':''} stands in your way! Nothing has healed since your last fight.`,
   mode:{k:'tower',ok:()=>{const x=towerGet();return x.phase==='ready'&&x.live?.bid===bid},
@@ -167,7 +169,7 @@ function towerMon(b,c,i,canLead){const m=sanitizeBuild(b),pct=c?Math.max(0,Math.
  col=pct>50?'#2fbf4e':pct>20?'#e7a500':'#dc3c3d',st=c&&c.status?c.status.toUpperCase().slice(0,3):'';
  const btn=canLead&&i>0?`<button type="button" class="twLead" data-lead="${i}" aria-label="Lead with ${esc(m.nick)}" title="Send ${esc(m.nick)} out first">${icon('up')}</button>`:'';
  const tag=i===0?`<span class="twLeadTag">👑 Lead</span>`:'';
- return `<div class="runMon twMon${i===0?' isLead':''}" data-info="${infoB(m)}">${btn}<span class="runPic">${sprite(m,true)}</span><b>${esc(m.nick)}</b>
+ return `<div class="runMon twMon${i===0?' isLead':''}" data-info="${infoB(m)}">${btn}<span class="runPic"${tapInfo(m.nick)}>${sprite(m,true)}</span><b>${esc(m.nick)}</b>
   <span class="chips">${m.ty.map(t=>tchip(t)).join('')}</span>
   <span class="twHpBar"><i style="width:${pct}%;background:${col}"></i></span>
   <small class="twHpTx">${pct}%${st?` · <span class="twSt">${st}</span>`:''}</small>${tag}</div>`;}
@@ -226,4 +228,5 @@ function bindTower(){const c=(id,f)=>{const e=$(id);if(e)e.onclick=f;};
  document.querySelectorAll('[data-perk]').forEach(b=>b.onclick=()=>towerPerk(b.dataset.perk));
  document.querySelectorAll('[data-tdiff]').forEach(b=>b.onclick=()=>towerSetDiff(b.dataset.tdiff));
  document.querySelectorAll('[data-lead]').forEach(b=>b.onclick=e=>{e.stopPropagation();towerSetLead(+b.dataset.lead);});
- document.querySelectorAll('[data-boon]').forEach(b=>b.onclick=()=>towerBoon(b.dataset.boon));}
+ document.querySelectorAll('[data-boon]').forEach(b=>// A second tap in the same moment is not a second choice: at a Guardian the next boon appears under the finger.
+b.onclick=()=>{const t=Date.now();if(t-(towerBoon.at||0)<600)return;towerBoon.at=t;towerBoon(b.dataset.boon);});}

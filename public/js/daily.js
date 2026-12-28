@@ -44,11 +44,14 @@ function dStreak(){const days=dGet().days;let n=0;const d=new Date();if(!days[dK
 // Up to 400 days are kept, so a long streak keeps counting.
 function dKeep(r){const keys=Object.keys(r.days).sort();while(keys.length>400)delete r.days[keys.shift()];ls.set('daily',r)}
 function dailyMine(){const t=dGet().days[dKey()];return t?{d:dKey(),ok:t.ok?1:0,n:t.n|0}:null}
-function dailyPlay(){if(B?.live&&B.mode?.k==='daily'){view='battle';render();return}const p=DLY.p;if(!p||p.k<0)return;if(p.d!==dKey()){DLY.p=null;openMode('daily');render();return}const S=dBuild(p.d,p.k,[cfg.me==='Guest'?myName():cfg.me,'Rift Keeper']);if(!S)return;
- startBattle({state:S,name:'Rift Keeper',intro:`Daily Rift: win within 2 turns. The Rift Keeper announces each move. No critical hits, no damage rolls.`,
-  mode:{k:'daily',practice:true,label:'Daily Rift',get againLabel(){return dGet().days[p.d]?.ok?'Play again':'Try again'},ai:dAI,
+// The puzzle is lost once its turns are used up.
+const dOver=(S,p)=>{if(S.phase==='over'||S.turn<=p.turns)return false;S.phase='over';S.winner=1;S.need=[false,false];S.wait=null;return true};
+// sv: a saved try to carry on with (resume.js).
+function dailyPlay(sv){sv=sv?.rec?sv:null;if(B?.live&&B.mode?.k==='daily'){view='battle';render();return}const p=sv?sv.rec.p:DLY.p;if(!p||p.k<0)return;if(!sv&&p.d!==dKey()){DLY.p=null;openMode('daily');render();return}const names=[cfg.me==='Guest'?myName():cfg.me,'Rift Keeper'],S=sv?sv.state:dBuild(p.d,p.k,names);if(!S)return;
+ startBattle({state:S,rec:{v:BATTLE_VERSION,names,p,acts:[]},...sv,name:'Rift Keeper',intro:`Daily Rift: win within 2 turns. The Rift Keeper announces each move. No critical hits, no damage rolls.`,
+  mode:{k:'daily',p,practice:true,label:'Daily Rift',get againLabel(){return dGet().days[p.d]?.ok?'Play again':'Try again'},ai:dAI,
    start:()=>{const r=dGet(),t=r.days[p.d]||{ok:0,n:0};if(t.ok)return;t.n++;r.days[p.d]=t;dKeep(r);if(typeof lobbyPresence==='function')lobbyPresence()},
-   after:S=>{if(S.phase!=='over'&&S.turn>p.turns){S.phase='over';S.winner=1;S.need=[false,false];S.wait=null;feed('Out of turns! The rift closes.','x')}},
+   after:S=>{if(dOver(S,p))feed('Out of turns! The rift closes.','x')},
    end:S=>{const r=dGet(),t=r.days[p.d]||{ok:0,n:1};if(t.ok)return;if(S.winner===0){t.ok=1;t.t=Date.now()}r.days[p.d]=t;dKeep(r);
     if(typeof lobbyPresence==='function')lobbyPresence()},
    endHTML:S=>{const t=dGet().days[p.d];return `<p class="dlyEnd">${icon('puzzle')}${S.winner===0?`Solved${t?.n>1?` in ${t.n} tries`:' first try'}! Streak: ${dStreak()} day${dStreak()===1?'':'s'}.`:S.sides[0].team.every(m=>m.fainted)?'Your team fell. Read the Keeper’s moves and try another line.':`Out of turns: the Keeper still had ${S.sides[1].team.filter(m=>!m.fainted).map(m=>esc(m.name)).join(' and ')} standing.`}</p>`},
@@ -74,7 +77,7 @@ function dailyV(){const k=dKey(),head=`<div class="tgHead"><div>${modeBack()}<h2
  <div class="dlySide"><span class="micro">Rift Keeper</span>${S.sides[1].team.map(m=>dMon(m,false)).join('')}</div>
  <div class="dlySide mine"><span class="micro">You</span>${S.sides[0].team.map(m=>dMon(m,true)).join('')}</div>
  ${dNearby()}</div>`}
-function bindDaily(){const b=$('#dlyPlay');if(b)b.onclick=dailyPlay;
+function bindDaily(){const b=$('#dlyPlay');if(b)b.onclick=()=>dailyPlay();
  const h=$('#dlyHint');if(h)h.onclick=()=>{const p=DLY.p,S=p&&dBuild(p.d,p.k),a=p?.ans?.[0];if(!S||!a)return;const me=S.sides[0],m=me.team[me.on[0]];
   const txt=a.k==='switch'?`Start by switching to <b>${esc(me.team[a.to]?.name||'')}</b>.`:m&&a.k==='move'?`Start with <b>${esc(m.name)}</b>’s <b>${esc(MV[m.mv[a.i]]?.n||'')}</b>.`:'';if(!txt)return;
   modal(`<div class="sectionHead sheetHead"><h2>Hint</h2><button type="button" id="mclose" class="iconBtn quiet" aria-label="Close">${icon('close')}</button></div><p>${txt} The second turn is up to you.</p>`)}}

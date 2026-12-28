@@ -2,7 +2,7 @@
 // Everything travels in the nearby list's shared state: the host shares the cup (players, rounds, winners), players share
 // that they joined (cj) and their match results (cr). Matches are ordinary Wi-Fi battles in a room named after the match.
 // Anyone nearby can watch a match live. The winner keeps a trophy on their profile.
-const CUP={id:null,view:null,host:null,res:[],asked:'',seen:'',lost:0,sig:'',seenAt:0,left:new Set(ls.get('cupLeft',[]).filter(x=>typeof x==='string'))};
+const CUP={id:null,view:null,host:null,res:[],asked:'',seen:'',lost:0,sig:'',seenAt:0,left:new Set([ls.get('cupLeft',[])].flat().filter(x=>typeof x==='string'))};
 const myTrophies=()=>{const t=ls.get('trophies',[]);return Array.isArray(t)?t:[]};
 // The cup a phone hosts is kept on the device, so the host's app closing (Android does that to apps in the background) doesn't end it.
 // It is marked with the host's id, so only that phone (or browser tab) picks it up again.
@@ -11,15 +11,17 @@ function cupHostSave(){cupSS.set(CUP.host);lobbyPresence()}
 function cupRestore(){if(CUP.rs)return;CUP.rs=1;const h=cupSS.get();if(!CUP.host&&!CUP.id&&h&&typeof h==='object'&&h.id&&h.hp===PEER&&h.st!=='done'&&Date.now()-(h.sv||h.at||0)<6*3600e3){const{hp,sv,...c}=h;CUP.host=c;CUP.id=c.id}}
 // The cup a player joined is kept on the device, so a restart of the app doesn't drop them out of it.
 const cupJoinedSave=()=>ls.set('cupJoin',CUP.id&&!CUP.host?{id:CUP.id,at:Date.now()}:null);
-(()=>{const j=ls.get('cupJoin',null);if(!CUP.id&&j&&typeof j.id==='string'&&/^[A-Z0-9]{4,8}$/.test(j.id)&&Date.now()-(+j.at||0)<6*3600e3){CUP.id=j.id;CUP.seenAt=Date.now()}})();
+(()=>{const j=ls.get('cupJoin',null);if(!CUP.id&&j&&typeof j.id==='string'&&/^[A-Z0-9]{4,8}$/.test(j.id)&&Date.now()-(+j.at||0)<6*3600e3){CUP.id=j.id;CUP.seenAt=Date.now();cupResBack()}})();
+// The results this player reported, for a host that hasn't heard them yet.
+function cupResBack(){const l=ls.get('cupRes',[]);CUP.res=Array.isArray(l)?l.filter(x=>Array.isArray(x)&&x[0]===CUP.id).slice(-6):[]}
 function cupDrop(msg){CUP.id=null;CUP.res=[];CUP.asked='';cupJoinedSave();lobbyPresence();if(msg&&view==='more'&&MORE.page==='cup')modal(`<h3>${icon('cup')} Rift Cup</h3><p>${esc(msg)}</p><button id="mclose">OK</button>`)}
 function cupPresence(){const o={cup:null,cj:null,cr:null};if(CUP.host)o.cup=CUP.host;else if(CUP.id)o.cj=CUP.id;if(CUP.res.length)o.cr=CUP.res.slice(-6);return o}
 // Cups the nearby players host, checked before use.
-function cupsNearby(){const out=[];for(const p of NET.peers||[]){const c=p.presence?.cup;if(p.isMe||!c||typeof c!=='object'||typeof c.id!=='string'||!/^[A-Z0-9]{4,8}$/.test(c.id))continue;
+function cupsNearby(){const out=[];for(const p of NET.peers||[])try{const c=p.presence?.cup;if(p.isMe||!c||typeof c!=='object'||typeof c.id!=='string'||!/^[A-Z0-9]{4,8}$/.test(c.id))continue;
  if(!Array.isArray(c.pl)||!Array.isArray(c.rd)||!['open','run','done'].includes(c.st))continue;
  const pl=c.pl.filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&typeof x[1]==='string').slice(0,8).map(x=>[x[0],x[1].slice(0,20)]);
  const rd=c.rd.slice(0,4).map(r=>Array.isArray(r)?r.slice(0,4).map(m=>Array.isArray(m)?m.slice(0,3).map(v=>v==null?null:clamp(+v|0,-1,7)):[null,null,null]):[]);
- out.push({id:c.id,by:p.peer,nm:String(c.nm||'').slice(0,20),n:clamp(+c.n|0,2,8),st:c.st,cfg:c.cfg&&typeof c.cfg==='object'?c.cfg:{},ban:Array.isArray(c.ban)?c.ban.filter(k=>SP_KEYS.includes(k)):[],pl,rd,ch:c.ch==null?null:clamp(+c.ch|0,0,7),at:+c.at||0})}return out}
+ out.push({id:c.id,by:p.peer,nm:String(c.nm||'').slice(0,20),n:clamp(+c.n|0,2,8),st:c.st,cfg:c.cfg&&typeof c.cfg==='object'?c.cfg:{},ban:Array.isArray(c.ban)?c.ban.filter(k=>SP_KEYS.includes(k)):[],pl,rd,ch:c.ch==null?null:clamp(+c.ch|0,0,7),at:+c.at||0})}catch{}return out}
 const cupMine=()=>CUP.host||cupsNearby().find(c=>c.id===(CUP.id||CUP.view))||cupsNearby().find(c=>c.st==='run'&&cupMe(c)>=0&&!CUP.left.has(c.id))||null;
 const cupMe=c=>c?c.pl.findIndex(x=>x[0]===PEER):-1;
 // ---------- hosting ----------
@@ -57,7 +59,7 @@ function cupPlay(){const c=cupMine(),x=c&&cupMatch(c);if(!x)return;if(B?.live){m
  const code=cupCode(c,x.r,x.m);if(NET.game?.code===code)return;const host=x.a===x.me;
  Promise.resolve(joinGame(code,host,{cfg:c.cfg,draft:!!c.cfg?.draft,ban:c.ban||[],cup:{id:c.id,r:x.r,m:x.m,me:x.me,op:host?x.b:x.a}})).then(()=>{if(c.cfg?.draft||B?.live||view==='battle')return;if(view==='more'&&MORE.page==='cup'){CUP.sig='';render()}else openMode('cup')})}
 function cupResult(G,S){const k=G.cup,me=G.host?0:1;if(!k||S.winner==null)return;
- if(S.winner<0){const key=`${k.id}-${k.r}-${k.m}`;CUP.draws??=ls.get('cupDraws',{});CUP.draws[key]=(CUP.draws[key]|0)+1;ls.set('cupDraws',Object.fromEntries(Object.entries(CUP.draws).slice(-40)));CUP.asked=null;CUP.drew=key;return}const w=S.winner===me?k.me:k.op;G.win=S.winner;G.ff=S.forfeit??null;CUP.res=[...CUP.res.filter(x=>!(x[1]===k.r&&x[2]===k.m)),[k.id,k.r,k.m,w]].slice(-6);CUP.last=G;if(CUP.host)cupHostTick()}
+ if(S.winner<0){const key=`${k.id}-${k.r}-${k.m}`;CUP.draws??=ls.get('cupDraws',{});CUP.draws[key]=(CUP.draws[key]|0)+1;ls.set('cupDraws',Object.fromEntries(Object.entries(CUP.draws).slice(-40)));CUP.asked=null;CUP.drew=key;return}const w=S.winner===me?k.me:k.op;G.win=S.winner;G.ff=S.forfeit??null;CUP.res=[...CUP.res.filter(x=>!(x[1]===k.r&&x[2]===k.m)),[k.id,k.r,k.m,w]].slice(-6);ls.set('cupRes',CUP.res);CUP.last=G;if(CUP.host)cupHostTick()}
 // Called with the nearby list: the host updates the bracket; players hear about their next match and the final.
 function cupLobby(){cupRestore();if(CUP.host)cupHostTick();const c=cupMine();
  // A joined cup that hasn't been seen for 25 s has ended (its host closed it or left).

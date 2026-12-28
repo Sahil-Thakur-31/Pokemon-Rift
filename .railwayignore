@@ -1,4 +1,4 @@
-# Only what the server needs is uploaded. Accounts (data/) and the Android project must never be.
+# Only what the server needs is uploaded. Old data (data/) and the Android project must never be.
 *
 !Dockerfile
 !railway.json

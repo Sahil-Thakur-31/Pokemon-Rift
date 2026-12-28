@@ -29,6 +29,8 @@ function climb(lvl){const st=store();let a=launch(st,N);Object.assign(a.g.cfg,{l
   assert.equal(x.live,null);if(win)assert(x.floor===2||x.phase==='boon');else assert.equal(x.phase,'over');a.kill()}
  // After an update the paused battle starts again with the same team.
  {let a=climb(100);a.g.towerBattle();await go(a.g,2);const r=a.g.towerGet();if(r.live?.rec){r.live.rec.v='old';a.g.towerSet(r);a.kill();a=launch(a.storage,N);a.g.towerBattle();assert.equal(a.g.B.S.turn,1);assert.match(a.html('#modalc'),/Battle restarts/)}a.kill()}
+ // "Official stats only", also when it is switched on between floors: the HP carried keeps its share of the real maximum.
+ {const a=climb(100),g=a.g,r=g.towerGet();r.team[0]={...r.team[0],bs:[255,255,255,255,255,255]};r.carry[0]=g.towerFull(r.team[0]);r.carry[0].hp=Math.round(r.carry[0].maxhp/2);g.towerSet(r);g.cfg.std=true;g.towerBattle();const m=g.B.S.sides[0].team[0];assert.ok(Math.abs(m.hp/m.maxhp-.5)<.02,m.hp+'/'+m.maxhp);assert.equal(g.towerFull(r.team[0]).maxhp,m.maxhp);a.kill()}
  // Forfeiting ends the climb; the difficulty can be changed on the page that follows.
  {const a=climb(100),g=a.g;g.towerBattle();g.forfeit(0);assert.equal(g.towerGet().phase,'over');g.towerSetDiff('hard');assert.equal(g.towerGet().diffMode,'hard');assert.match(g.towerV(),/data-tdiff="hard"/);a.kill()}
  console.log('PASS – Rift Tower: carried HP at any Rules level, older climbs, replays, resume after closing, last-blow results, updates and forfeits.');

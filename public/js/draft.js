@@ -27,11 +27,12 @@ const dfBuilds=list=>list.map(i=>build(i));
 function draftAI(){if(B?.live)return leaveLive(B.mode?.k==='draft',draftAI);if(DRAFTM.st?.vs==='net'){openMode('draft');return}
  if(NET.game&&!NET.game.started){askYesNo('Challenge waiting','Cancel your Wi-Fi challenge and draft against the computer?','Cancel challenge').then(ok=>{if(ok)leaveGame().then(draftAI)});return}const seed=Math.random()*2**31|0;
  DRAFTM.st=draftNew({seed,me:0,n:cfg.size,names:[cfg.me==='Guest'?myName():cfg.me,cfg.rival||'Rival'],vs:'ai',off:cfg.ban});dfAI(DRAFTM.st);openMode('draft');render()}
+const draftMode=()=>({k:'draft',label:'Draft',againLabel:'Draft again',again:draftAI});
 function dfStep(){const st=DRAFTM.st;if(!st)return;
  if(st.vs==='ai'){if(dfTurn(st)===1-st.me){if(!st.aiWait){st.aiWait=1;setTimeout(()=>{if(DRAFTM.st!==st)return;st.aiWait=0;dfAI(st);dfStep()},750)}render();return}
   if(dfTotal(st)>=st.n*2&&!st.done){st.done=true;render();setTimeout(()=>{if(DRAFTM.st!==st)return;if(view!=='more'||MORE.page!=='draft'){st.done=false;return}
    startBattle({cfg:{size:st.n},mine:dfBuilds(st.picks[st.me]),foe:dfBuilds(st.picks[1-st.me]),name:st.names[1-st.me],intro:`Draft battle! ${st.names[0]} versus ${st.names[1]}, teams picked from the same pool.`,
-    mode:{k:'draft',label:'Draft',againLabel:'Draft again',again:draftAI}});if(B?.mode?.k==='draft'&&DRAFTM.st===st)DRAFTM.st=null},900);return}}
+    mode:draftMode()});if(B?.mode?.k==='draft'&&DRAFTM.st===st)DRAFTM.st=null},900);return}}
  else dfSend(st);render()}
 function dfBan(){const st=DRAFTM.st;if(!st||st.bans[st.me].length||st.sel.length!==DRAFT_BANS)return;st.note='';st.bans[st.me]=[...st.sel];st.sel=[];dfStep()}
 function dfPick(id){const st=DRAFTM.st;if(!st||dfTurn(st)!==st.me||dfTaken(st).has(id)||!st.pool.includes(id))return;st.note='';st.picks[st.me].push(id);st.sel=[];st.pk=null;feelTap?.(true);dfStep()}

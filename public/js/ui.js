@@ -110,13 +110,14 @@ function showMonInfo(key){const [k,a,c]=key.split(':'),inBattle=k==='b'&&B?.S;le
   ${g||f?`<section class="miCard miDex"><h4>Pokédex</h4><b class="miGenus">${esc(g||sp.n)}</b><div class="dexFacts">${h?`<span><small>Height</small><b>${(+h).toFixed(1)} m</b></span>`:''}<span><small>Weight</small><b>${(Math.round(sp.w)/10).toFixed(1)} kg</b></span><span><small>Generation</small><b>${sp.gen}</b></span></div>${f?`<p class="dexText" style="--type:${TC[ty[0]]}">${esc(f)}</p>`:''}</section>`:''}
  </div>`)}
 // The hold gesture: 0.45 s on a card opens its details; the tap that ends the hold does nothing else, wherever it lands (the details window may now be under the finger).
-if(document.addEventListener)(()=>{let t=null,fired=false,sx=0,sy=0;const tile=e=>holdEl(e);const stop=()=>{clearTimeout(t);t=null};
- document.addEventListener('pointerdown',e=>{const el=tile(e);fired=false;if(!el||e.button>0)return;sx=e.clientX;sy=e.clientY;stop();
+// The menu key opens them too; no tap follows that one, so nothing is swallowed.
+if(document.addEventListener)(()=>{let t=null,fired=false,down=false,sx=0,sy=0;const tile=e=>holdEl(e);const stop=()=>{clearTimeout(t);t=null};
+ document.addEventListener('pointerdown',e=>{const el=tile(e);fired=false;down=true;if(!el||e.button>0)return;sx=e.clientX;sy=e.clientY;stop();
   t=setTimeout(()=>{t=null;fired=true;if(typeof feelBuzz==='function')feelBuzz(12);showInfo(holdKey(el))},450)});
  document.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)stop()});
- document.addEventListener('pointerup',stop);document.addEventListener('pointercancel',stop);
+ for(const k of['pointerup','pointercancel'])document.addEventListener(k,()=>{down=false;stop()});
  document.addEventListener('click',e=>{if(fired){e.preventDefault();e.stopImmediatePropagation()}fired=false},true);
- document.addEventListener('contextmenu',e=>{const el=tile(e);if(!el)return;e.preventDefault();if(fired)return;stop();fired=true;showInfo(holdKey(el))});
+ document.addEventListener('contextmenu',e=>{const el=tile(e);if(!el)return;e.preventDefault();if(fired)return;stop();fired=down;showInfo(holdKey(el))});
 })();
 const tchip=t=>`<span class="chip type" style="--type:${TC[t]}">${TY[t]}</span>`;
 
@@ -982,6 +983,7 @@ function itemIdeas(b){const s=SP[b.sp],bs=b.bs,ab=b.ab.replace(/^pk_/,''),mv=b.m
  if(frail)add(4,'charm');if(bulky&&bs[2]>=90)add(3,'shell');if(bulky&&TY.some((_,t)=>eff(t,b.ty)>=2)&&att.length>=2)add(2,'policy');
  const own=att.filter(m=>b.ty.includes(m.t)).sort((x,y)=>y.p-x.p)[0];if(own){const k=Object.keys(TYPE_ITEM).find(k=>TYPE_ITEM[k]===own.t);if(k)add(3,k)}
  const x4=TY.findIndex((_,t)=>eff(t,b.ty)>=4);if(x4>=0){if(x4===12)add(5,'boots');const k=Object.keys(RESIST_BERRY).find(k=>RESIST_BERRY[k]===x4);if(k)add(4,k)}
+ if(PARADOX.includes(ab))add(8,'booster');if(ab!=='skilllink'&&att.some(m=>Array.isArray(m.e.multi)&&m.e.multi[1]===5||m.e.multi===10))add(6,'dice');if(bulky)add(1.5,'cloak');if(ph>sp&&att.length>=2)add(1.5,'amulet');if(!b.ty.includes(4)&&!['overcoat'].includes(ab))add(.7,'goggles');
  if(eff(8,b.ty)>=2)add(2,'balloon');return o.filter(x=>x[1]>0&&IT[x[0]])}
 function dressTeam(list){const used=new Set();return list.map(b=>{const l=itemIdeas(b).filter(x=>!used.has(x[0]));let r=Math.random()*l.reduce((a,x)=>a+x[1],0);const k=(l.find(x=>(r-=x[1])<=0)||l[0])?.[0];if(!k)return b;used.add(k);return{...b,it:k}})}
 function randomParty(excluded,competitive=false){
@@ -1014,13 +1016,16 @@ function startBattle(o={}){
  if(B?.live){askYesNo('Battle in progress',`Forfeit the battle you are in and start this one? ${quitText()}`,'Forfeit and start','danger').then(ok=>{if(!ok)return;if(B?.live){forfeit(B.me);battleDone()}if(o.mode?.ok&&!o.mode.ok())return;startBattle(o)});return}
  // A Wi-Fi challenge waiting for an answer: cancel it first, or the two battles would collide.
  if(NET.game&&!NET.game.started){askYesNo('Challenge waiting','Cancel your Wi-Fi challenge and battle the computer instead?','Cancel challenge').then(ok=>{if(!ok)return;leaveGame().then(()=>startBattle(o))});return}
- window.scrollTo(0,0);const c={...cfg,...rtClock(),...(o.cfg||{})},mine=o.mine||battleTeam(),foe=o.foe||randomParty(mine,c.diff==='hard').slice(0,Math.max(1,mine.length));
+ if(!o.quiet)window.scrollTo(0,0);const c={...cfg,...rtClock(),...(o.cfg||{})},mine=o.mine||battleTeam(),foe=o.foe||randomParty(mine,c.diff==='hard').slice(0,Math.max(1,mine.length));
  if(o.cfg?.reveal==null)c.reveal=revealOn(c);
  const names=[c.me,o.name||c.rival],seed=o.seed??(Math.random()*2**31|0),kits=[o.kit||cfg.kit||BAG_KIT,o.kit1||(c.bag>6?{...BAG_KIT,hyperpotion:2,maxpotion:1}:BAG_KIT)];
  const S=o.state||applyCarry(newBattle(c,[mine,foe],names,seed,kits),o.carry);S.ai=true;if(o.style)S.sides[1-(o.me|0)].style=o.style;
  B={S,me:o.me|0,ai:true,online:false,live:true,V:null,busy:false,pending:null,mode:o.mode||null,
   rec:o.state?(o.rec||null):{v:BATTLE_VERSION,seed,cfg:c,teams:JSON.parse(JSON.stringify([storedTeam(mine),storedTeam(foe)])),names,kits,acts:[],...(o.style?{style:o.style}:{}),...(o.carry?{carry:JSON.parse(JSON.stringify(o.carry))}:{})}};
- syncView();aiPrep();view='battle';render();drawAll();if(!o.state)versus();
+ syncView();if(o.evs)soloStory(o.evs);if(typeof soloStart==='function')soloStart(o);
+ // Closed right after its last blow: it counts now.
+ if(o.rec&&S.phase==='over'){B.live=false;battleDone()}else aiPrep();
+ if(o.quiet)return;view='battle';render();drawAll();if(!o.state)versus();
  if(typeof lobbyPresence==='function')lobbyPresence();feed(o.intro||`Welcome to Pokémon Rift! ${names[0]} versus ${names[1]}, ${FMT[S.n]} battle, ${S.sides[0].team.length} on ${S.sides[1].team.length}, level ${S.cfg.lvl}!`,'t');controls();
  B.mode?.start?.()}
 function aiPrep(){const S=B.S,o=1-B.me,b=B,d=S.d;B.pending=S.need[o]?(B.mode?.ai||aiChoose)(S,o):{k:'pass'};B.sent=false;
@@ -1029,7 +1034,7 @@ function aiPrep(){const S=B.S,o=1-B.me,b=B,d=S.d;B.pending=S.need[o]?(B.mode?.ai
  const think=()=>{if(B!==b||!b.live||b.sent||S.d!==d||!b.pending)return;try{b.pending=aiThink(S,o)}catch(e){console.error('rival',e)}};if(S.cfg.reveal)think();else setTimeout(think,60)}
 async function submit(a){const S=B.S;if(B.busy||B.sent)return;
  if(B.online){B.sent=true;controls();B.net.send(S.d,a);const G=NET.game,op=G&&G.g.peers().find(p=>p.peer===G.peer);tryAdvance(op?.presence?.acts||{});return}
- const acts=[null,null];acts[B.me]=S.need[B.me]?a:{k:'pass'};acts[1-B.me]=B.pending;B.pending=null;B.sent=true;if(B.rec)B.rec.acts.push(JSON.parse(JSON.stringify(acts)));const ev=playStep(S,acts);B.sent=false;B.mode?.step?.(S);await play(ev);afterStep()}
+ const acts=[null,null];acts[B.me]=S.need[B.me]?a:{k:'pass'};acts[1-B.me]=B.pending;B.pending=null;B.sent=true;if(B.rec)B.rec.acts.push(JSON.parse(JSON.stringify(acts)));const ev=playStep(S,acts);B.sent=false;if(B.solo)soloKeep();B.mode?.step?.(S);await play(ev);afterStep()}
 function afterStep(){const S=B.S;B.mode?.after?.(S);if(S.phase==='over'){B.live=false;battleDone();drawAll();return controls()}
  if(B.ai){aiPrep();if(!S.need[B.me]){submit({k:'pass'});return}}controls()}
 

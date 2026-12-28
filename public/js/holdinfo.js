@@ -6,6 +6,10 @@ const HOLD_ATTR=[['dx','s'],['tcmon','s'],['tgmon','s'],['pick','s'],['tcpick','
 const HOLD_SEL='[data-info],'+HOLD_ATTR.map(([a])=>`[data-${a}]`).join(',');
 const holdEl=e=>e.target.closest?.(HOLD_SEL);
 function holdKey(el){if(el.dataset.info)return el.dataset.info;for(const[a,k]of HOLD_ATTR){const v=el.dataset[a];if(v!=null&&v!=='')return k+':'+v}return ''}
+// A picture that opens the details with a plain tap, a click or the keyboard, for cards that do nothing else.
+const tapInfo=n=>` role="button" tabindex="0" data-tap aria-label="Details of ${esc(n)}"`;
+if(document.addEventListener){const tap=e=>{const t=e.target.closest?.('[data-tap]'),el=t?.closest(HOLD_SEL);if(!el)return false;e.preventDefault();showInfo(holdKey(el));return true};
+ document.addEventListener('click',tap);document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('[data-tap]:not(button)'))tap(e)})}
 // The screen a details window can return to, for the Pokédex button.
 const viewLabel=()=>({home:'Home',team:'Team',rules:'Rules',online:'Friends',profile:'Profile',account:'Profile',result:'Results',more:MORE.page==='team'?'Team coverage':MORE.page==='types'?'Type dictionary':'More'})[view]||'Back';
 const infoHead=t=>`<div class="sectionHead sheetHead"><h2>${t}</h2><button type="button" id="mclose" class="iconBtn quiet" aria-label="Close">${icon('close')}</button></div>`;

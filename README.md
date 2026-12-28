@@ -24,7 +24,7 @@ be added to `index.html` and to the list in `sw.js`.
 - **Badges** for goals in every mode; many unlock a trainer title.
 - **Pokédex, type dictionary and team coverage**.
 
-It uses its own rules engine, written to follow the Generation 9 rules, with 73 held items. Some rare interactions can still
+It uses its own rules engine, written to follow the Generation 9 rules, with 78 held items. Some rare interactions can still
 differ from the console games.
 
 ## Playing with friends
@@ -54,8 +54,7 @@ npm start
 
 Open http://localhost:8080. The server also prints a `Same Wi-Fi` address that phones and other computers can open.
 
-`server/server.js` still contains an older account and room service (`/ws`, data in `data/`). The game no longer uses it. Never commit or
-publish the `data/` folder.
+The server stores nothing. A `data/` folder left from an older version (it had accounts) is not used any more; never commit or publish it.
 
 ## Tests
 
@@ -72,7 +71,7 @@ This runs everything side by side in about half a minute. Add names to run only 
 | `modes`, `tower` | Rift Run, Daily Rift, Draft, Rift Cup, replays, Rift Tower |
 | `online` | Battles between two players: lost packets, rejoining, claiming a win |
 | `settings` | Badges, titles, backup and restore, first-time guide |
-| `server`, `accounts` | The local server |
+| `server` | The local server |
 
 When the battle rules, or the rules sent with a challenge, change, raise the number in `BATTLE_VERSION` (`public/js/data.js`). Phones with different
 numbers don't battle each other. `RECORD_OK` next to it lists the versions whose saved battles still play back the same.

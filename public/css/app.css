@@ -74,7 +74,7 @@ nav button{background:#262033;color:#fff}nav button.on{background:var(--red)}
 .code{font-family:var(--font);font-weight:800;font-size:calc(40px*var(--fs));letter-spacing:6px}
 .hide{display:none!important}
 @media(max-width:600px){.moves{grid-template-columns:minmax(0,1fr)}.party{grid-template-columns:repeat(2,minmax(0,1fr))}.plate{width:58%;font-size:calc(13px*var(--fs))}.arena{aspect-ratio:4/5}.arena .m0{width:46%}.arena .m1{width:40%;top:20%}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 
 .slot,.plate .nm,.party button{overflow-wrap:anywhere}
 .plate .nm span:last-child{flex:none}
@@ -2833,3 +2833,12 @@ body:not([data-view=account]) footer{display:none}
 @media(max-width:780px){body.kbd .tabs{display:none}body.kbd{padding-bottom:0}}
 /* With larger text, a rule's name sits above its choices instead of beside them. */
 [data-text=big] .setSeg{display:grid;grid-template-columns:1fr;gap:6px}[data-text=big] .setSeg .segLabel{white-space:normal}[data-text=big] .segBtns button{padding-inline:2px}
+
+/* ---------- light type colours: dark letters, so every type name can be read (4.5 to 1 or better) ---------- */
+:is(.dxRowTy i,.dxChips .dxType.in,.tgSlot.on,.tgT.on,.tgChipB,.tgCH,.tgRH,.pkRow button[style].on,.hubTypes i):is([style*="#9a9680"],[style*="#f0612c"],[style*="#3d8af7"],[style*="#f5c518"],[style*="#3fbf4f"],[style*="#6fd3e0"],[style*="#c99a4a"],[style*="#8fa8f0"],[style*="#f04f86"],[style*="#98b52a"],[style*="#b09b56"],[style*="#8c9cb0"],[style*="#f08ed6"]){color:#05070d;text-shadow:none}
+
+/* ---------- pictures that open the details ---------- */
+[data-tap]{cursor:pointer}
+[data-tap]:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:12px}
+.runPickBox{position:relative;display:grid}
+.runPickBox .runInfoB{position:absolute;top:2px;right:2px;min-width:40px;min-height:40px;width:40px;height:40px;padding:8px;margin:0;background:#0c1224b0;border-radius:12px}

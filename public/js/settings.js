@@ -44,10 +44,12 @@ function backupRead(text){let o;try{o=JSON.parse(text)}catch{return{err:'This is
  const data={};for(const k of Object.keys(BK_KEYS)){if(!Object.hasOwn(o.data,k))continue;const v=o.data[k],need=BK_KEYS[k];if(need&&bkKind(v)!==need)return{err:'This backup is damaged, so nothing was changed.'};data[k]=v}
  if(!Object.keys(data).length)return{err:'This backup is empty.'};return{at:+o.at||0,data}}
 // Everything goes in, or everything stays as it was (a phone can run out of space half-way).
-function backupApply(data){const old=new Map(Object.keys(BK_KEYS).map(k=>[k,localStorage.getItem('ca6_'+k)])),put=(k,v)=>v==null?localStorage.removeItem('ca6_'+k):localStorage.setItem('ca6_'+k,v);
+// check: tries the restored data out; if a page can't be drawn from it, everything goes back too (the answer is then 'bad').
+function backupApply(data,check){const old=new Map(Object.keys(BK_KEYS).map(k=>[k,localStorage.getItem('ca6_'+k)])),put=(k,v)=>v==null?localStorage.removeItem('ca6_'+k):localStorage.setItem('ca6_'+k,v);
  // This device keeps its own id, so an old and a new phone on the same Wi-Fi still see each other as two players.
  if(data.profile)data={...data,profile:{...data.profile,id:ME.id}};
- try{for(const k of old.keys())put(k,null);for(const k of Object.keys(data))put(k,JSON.stringify(data[k]));return true}catch{try{for(const k of old.keys())put(k,null);for(const[k,v]of old)put(k,v)}catch{}return false}}
+ try{for(const k of old.keys())put(k,null);for(const k of Object.keys(data))put(k,JSON.stringify(data[k]));if(check)try{check()}catch(e){console.warn('backup check',e);const x=Error('bad');x.bad=1;throw x}return true}catch(e){try{for(const k of old.keys())put(k,null);for(const[k,v]of old)put(k,v)}catch{}return e.bad?'bad':false}}
+const backupTry=()=>{myStats();myHistory();publicMe();homeV();runV();towerV();rivalsV();badgesV();bdgData();dStreak();if(Array.isArray(ls.get('teams',null)?.list))ls.get('teams').list.forEach(x=>restoreTeam(x?.rows))};
 const bkSummary=d=>{const l=[],n=(v,a,b)=>v&&l.push(`${v} ${v===1?a:b}`);n(Array.isArray(d.teams?.list)?d.teams.list.length:0,'saved team','saved teams');n(d.battles?.length,'battle in the record','battles in the record');n(d.badges?.got&&typeof d.badges.got==='object'?Object.keys(d.badges.got).length:0,'badge','badges');if(d.tower?.best)l.push('best Tower floor '+(d.tower.best|0));if(d.run?.best)l.push('best Rift Run '+(d.run.best|0)+'/7');return l};
 const setMsg=(t,bad)=>{const e=$('#setMsg');if(e){e.textContent=t;e.classList.toggle('bad',!!bad)}};
 async function backupSave(){const text=backupText(),d=new Date(),name=`pokemon-rift-backup-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;
@@ -58,7 +60,8 @@ async function backupSave(){const text=backupText(),d=new Date(),name=`pokemon-r
 async function backupLoad(file){if(!file)return;if(file.size>20e6)return setMsg('This file is too big to be a backup.',true);let text;try{text=await file.text()}catch{return setMsg('The file could not be read.',true)}
  const r=backupRead(text);if(r.err)return setMsg(r.err,true);if(B?.live)return setMsg('Finish your battle first, then restore.',true);
  const has=bkSummary(r.data);if(!await askYesNo('Restore this backup?',`Saved ${r.at?new Date(r.at).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'at an unknown time'}${has.length?': '+has.join(', '):''}. It replaces everything on this device now.`,'Restore','danger'))return;
- if(!backupApply(r.data))return setMsg('There is not enough space to restore. Nothing was changed.',true);location.reload()}
+ const did=backupApply(r.data,backupTry);if(did==='bad')return setMsg('This backup is damaged, so nothing was changed.',true);
+ if(!did)return setMsg('There is not enough space to restore. Nothing was changed.',true);location.reload()}
 
 // ---------- the page ----------
 function settingsV(){const row=(k,b,s,on)=>`<label class="ruleRow"><span><b>${b}</b>${s?`<small>${s}</small>`:''}</span><input type="checkbox" class="switch" data-set="${k}" ${on?'checked':''}></label>`;

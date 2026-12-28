@@ -4,7 +4,7 @@
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const ls={get(k,d){try{const v=localStorage.getItem('ca6_'+k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem('ca6_'+k,JSON.stringify(v))}catch{}}};
+const ls={get(k,d){try{const v=localStorage.getItem('ca6_'+k);return v?JSON.parse(v)??d:d}catch{return d}},set(k,v){try{localStorage.setItem('ca6_'+k,JSON.stringify(v));return true}catch{return false}}};
 function rnd(S){let t=(S.r=(S.r+0x6D2B79F5)|0);t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}
 const ri=(S,n)=>Math.floor(rnd(S)*n);
 const stage=s=>s>=0?(2+s)/2:2/(2-s),astage=s=>s>=0?(3+s)/3:3/(3-s);
@@ -92,8 +92,12 @@ const CHOICE=new Set(['scarf','band','visor']),BERRIES=new Set(['berry','sitrus'
 const TYPE_ITEM={silkscarf:0,charcoal:1,mysticwater:2,magnet:3,miracleseed:4,nevermeltice:5,blackbelt:6,poisonbarb:7,softsand:8,sharpbeak:9,twistedspoon:10,silverpowder:11,hardstone:12,spelltag:13,dragonfang:14,blackglasses:15,metalcoat:16,fairyfeather:17};
 const RESIST_BERRY={chilan:0,occa:1,passho:2,wacan:3,rindo:4,yache:5,chople:6,kebia:7,shuca:8,coba:9,payapa:10,tanga:11,charti:12,kasib:13,haban:14,colbur:15,babiri:16,roseli:17};
 const ROCKS={damprock:'rain',heatrock:'sun',smoothrock:'sand',icyrock:'snow'};
-// Eviolite: a Pokémon that can still evolve (alternate forms are treated as fully evolved).
-const canEvolve=m=>{const s=SP[m.sp];return!!s&&!s.alt&&typeof DEX_EXTRA!=='undefined'&&!!DEX_EXTRA.next?.[s.dex]};
+// Eviolite: a Pokémon that can still evolve. Regional forms count like the species they belong to, a few species only evolve in
+// one form (Galarian Corsola, but not Corsola), and dressed-up, Gigantamax and Mega forms never do.
+// v9: a battle saved by an older version, which looked only at ordinary forms and played differently in a few details.
+const EVO_FORM={83:'Galar',122:'Galar',211:'Hisui',222:'Galar',264:'Galar',550:'White'};
+const canEvolve=(m,v9)=>{const s=SP[m.sp];if(!s||typeof DEX_EXTRA==='undefined'||!DEX_EXTRA.next?.[s.dex])return false;if(v9)return!s.alt;
+ const f=EVO_FORM[s.dex];if(f)return s.n.includes('-'+f);return!s.alt||s.dex!==25&&/-(Alola|Galar|Hisui|Paldea|Small|Large|Super|Dusk|Roaming)$/.test(s.n)};
 // A weather rock makes weather its holder starts last 8 turns instead of 5.
 function rockTurns(S,m){if(m&&S.weather.left===5&&S.weather.strong==null&&ROCKS[held(S,m)]===S.weather.k)S.weather.left=8}
 // Items that are used up: the holder loses it, and Unburden, Recycle, Pickup and Symbiosis see it go.
@@ -131,10 +135,15 @@ const STRONG={desolateland:'sun',primordialsea:'rain',deltastream:'wind'};
 function topStat(m){let i=1;for(let k=2;k<=5;k++)if(m.st[k]>m.st[i])i=k;return i}
 const STK=['','atk','def','spa','spd','spe'];
 function bestStat(m){let i=1,b=-1;for(let k=1;k<=5;k++){const v=Math.floor(m.st[k]*stage(m.bo[STK[k]]));if(v>b){b=v;i=k}}return i}
-const paradoxOn=(S,m)=>!m.original&&(m.ability==='protosynthesis'&&wk(S)==='sun'||m.ability==='quarkdrive'&&S.terrain.k==='electric');
+const PARADOX=['protosynthesis','quarkdrive'];
+const paradoxOn=(S,m)=>!m.original&&(m.ability==='protosynthesis'&&wk(S)==='sun'||m.ability==='quarkdrive'&&S.terrain.k==='electric'||!!m.v?.booster&&PARADOX.includes(m.ability));
 // The boosted stat is chosen when the ability switches on (stat stages count) and stays until it switches off.
 function paradox(S,m){return paradoxOn(S,m)?(m.v.para||bestStat(m)):0}
-function paradoxCheck(S){for(const p of actives(S)){const m=act(S,p);if(paradoxOn(S,m))m.v.para??=bestStat(m);else delete m.v.para}}
+// Booster Energy switches it on without the sun or the terrain, once, until its holder leaves (only when ev is given: after the
+// entry effects, and when the weather or terrain changes).
+function paradoxCheck(S,ev){for(const p of actives(S)){const m=act(S,p);
+ if(ev&&held(S,m)==='booster'&&PARADOX.includes(m.ability)&&!m.original&&!paradoxOn(S,m)){useUp(S,p,'booster',ev);m.v.booster=1;ev.push({k:'msg',s:`${N(m)} used its Booster Energy to activate ${ABILITY(m.ability)}!`,c:col(p)})}
+ if(paradoxOn(S,m))m.v.para??=bestStat(m);else delete m.v.para}}
 const spName=m=>SP[m.sp].n;
 function priority(m,mv,S){let p=mv.pr;if(m.ability==='triage'&&(mv.e.hf||mv.e.dr))p+=3;else if(m.ability==='prankster'&&mv.c==='X')p+=1;
  if(m.ability==='galewings'&&mv.t===9&&m.hp===m.maxhp)p+=1;if(S&&mv.key==='grassyglide'&&S.terrain.k==='grassy'&&grounded(m,S))p+=1;return p}
@@ -186,7 +195,7 @@ function fieldForms(S,ev,only,kind){const W=wk(S);
   if(m.ability==='iceface'&&kind!=='tr'&&n==='Eiscue-Noice'&&W==='snow'){m.busted=false;formChange(S,p,'Eiscue',ev,`${N(m)}'s Ice Face was restored!`)}
   if(m.ability==='mimicry'&&kind!=='wx'){const t={electric:3,grassy:4,misty:17,psychic:10}[S.terrain.k];const want=t!=null?[t]:[...SP[m.sp].ty];
    if(want.join()!==m.ty.join()){m.ty=want;ev.push({k:'msg',s:t!=null?`${N(m)} became the ${TY[t]} type!`:`${N(m)} returned to its original type!`,c:col(p)})}}}
- paradoxCheck(S)}
+ paradoxCheck(S,kind?ev:null)}
 // Battle-only forms that change at the end of each turn or on entry.
 function hpForms(S,p,ev,entry){const m=act(S,p);if(!m||m.fainted||m.original)return;const n=spName(m),half=m.hp*2<=m.maxhp;
  if(m.ability==='zenmode'&&!entry&&n.startsWith('Darmanitan')){const galar=n.includes('Galar');
@@ -271,6 +280,7 @@ function boost(S,p,b,ev,hostile=false,src=null,o={}){const m=act(S,p);if(!m||m.f
  for(const k in b){let n=b[k];if(!n)continue;if(!o.raw){if(ab==='contrary')n=-n;else if(ab==='simple')n*=2}
   if(hostile&&n<0&&src!==p){
    if(sd.mist&&x?.ability!=='infiltrator'){if(!mist)ev.push({k:'msg',s:`${N(m)} is protected by the mist!`,c:'x'});mist=true;continue}
+   if(held(S,m)==='amulet'){ev.push({k:'msg',s:`${N(m)}'s Clear Amulet prevented the stat drop!`,c:'x'});continue}
    if(['clearbody','whitesmoke'].includes(ab)||m.ability==='fullmetalbody'||({atk:'hypercutter',def:'bigpecks',acc:'keeneye'})[k]===ab&&ab||k==='acc'&&['illuminate','mindseye'].includes(ab)||!mb&&m.ty.includes(4)&&team.some(y=>y.ability==='flowerveil')){ev.push({k:'msg',s:N(m)+' prevented the stat drop!',c:'x'});continue}
    if(ab==='mirrorarmor'&&x&&!o.bounced){if(m.bo[k]>-6&&live(S,src)){ev.push({k:'msg',s:`${N(m)}'s Mirror Armor reflected the stat drop!`,c:'x'});boost(S,src,{[k]:n},ev,true,p,{bounced:true})}continue}}
   const old=m.bo[k];m.bo[k]=clamp(old+n,-6,6);const d=m.bo[k]-old;if(d){any=true}if(d<0){m.dropped=true;fell=true;if(hostile)dropped++}if(d>0){m.raised=true;gained[k]=d}
@@ -300,7 +310,7 @@ function switchIn(S,p,i,ev,lead,noStart,pass){const s=sideOf(p),sd=S.sides[s];sd
  // S.q is only there while a turn is being played, so this is a Pokémon that came in during the turn.
  m.swapped=!!S.q;m.acts=0;m.shifted=false;m.loaf=false;m.charged=!!pass?.charged;m.flinch=false;m.slow=m.ability==='slowstart'?5:0;
  m.conf=0;m.att=null;m.dis=null;m.perish=0;m.help=0;m.exit=false;m.ill=null;m.v={};m.bo=NO_BOOSTS();m.lastMv=m.lastId=m.lastUse=null;m.usedMv=[];m.failed=m.failPrev=m.hurt=m.dropped=m.raised=false;m.hitBy=null;m.hurtBy=[];
- if(pass){delete m.v.para;m.bo=pass.bo||m.bo;m.conf=pass.conf||0;m.perish=pass.perish||0;m.v={...pass.v}}
+ if(pass){delete m.v.para;m.bo=pass.bo||m.bo;m.conf=pass.conf||0;m.perish=pass.perish||0;m.v={...pass.v};delete m.v.booster}
  // Illusion: it looks like the last healthy Pokémon in the party.
  if(m.ability==='illusion'&&!gasOn(S,m)){for(let j=sd.team.length-1;j>=0;j--){const x=sd.team[j];if(x===m)break;if(!x.fainted&&!sd.on.includes(j)){m.ill={name:x.name,sp:x.sp,ty:[...x.ty]};break}}}
  ev.push({k:'switch',s:p,i,name:N(m),sp:m.ill?m.ill.sp:m.sp,ty:m.ill?m.ill.ty:m.ty,hp:m.hp,max:m.maxhp,lead,ill:m.ill?1:0});
@@ -311,8 +321,9 @@ function switchIn(S,p,i,ev,lead,noStart,pass){const s=sideOf(p),sd=S.sides[s];sd
  const gift=sd.hw?.[slotOf(p)];if(gift&&(m.hp<m.maxhp||m.status||gift==='lunar'&&m.pp.some((x,j)=>x<maxPP(m.mv[j])))){sd.hw[slotOf(p)]=null;ev.push({k:'msg',s:gift==='lunar'?`${N(m)} became cloaked in mystical moonlight!`:`The healing wish came true for ${N(m)}!`,c:col(p)});
   if(m.status){m.status=null;m.tox=0;ev.push({k:'status',s:p,st:null,name:N(m)})}heal(S,p,m.maxhp,ev,gift==='lunar'?'Lunar Dance':'Healing Wish');if(gift==='lunar')m.pp=m.mv.map(x=>maxPP(x))}
  if(held(S,m)==='balloon')ev.push({k:'msg',s:`${N(m)} floats in the air with its Air Balloon!`,c:col(p)});
- // Heavy-Duty Boots keep every entry hazard off.
+ // Heavy-Duty Boots keep every entry hazard off. A grounded Poison type still clears Toxic Spikes away in them.
  const boots=held(S,m)==='boots';
+ if(boots&&!S.cfg.v9&&sd.hz.tspikes&&m.ty.includes(7)&&grounded(m,S)&&m.hp>0){sd.hz.tspikes=0;ev.push({k:'msg',s:`${N(m)} absorbed the Toxic Spikes!`,c:'x'})}
  if(!boots&&sd.hz.rocks&&chip(S,p,m.maxhp*eff(12,m.ty)/8,ev))ev.push({k:'msg',s:`Jagged shards dig into ${N(m)}!`,c:'x'});
  if(!boots&&grounded(m,S)&&m.hp>0){if(sd.hz.spikes&&chip(S,p,m.maxhp*[0,1/8,1/6,1/4][sd.hz.spikes],ev))ev.push({k:'msg',s:`${N(m)} is hurt by the spikes!`,c:'x'});
   if(sd.hz.tspikes&&m.hp>0){if(m.ty.includes(7)){sd.hz.tspikes=0;ev.push({k:'msg',s:`${N(m)} absorbed the Toxic Spikes!`,c:'x'})}else setStatus(S,p,sd.hz.tspikes>1?'tox':'psn',ev)}
@@ -375,7 +386,7 @@ function traceNow(S,p,ev){const m=act(S,p),opts=foes(S,p).map(q=>act(S,q)).filte
  const fo=opts[ri(S,opts.length)];m.abBackup??={ab:m.ab,ability:m.ability};m.ability=fo.ability;m.ab=fo.ab;ev.push({k:'msg',s:`${N(m)} traced ${N(fo)}'s ${ABILITY(fo.ability)}!`,c:col(p)});return true}
 function pastelVeil(S,p,ev){const m=act(S,p);if(m?.ability!=='pastelveil')return;for(const x of [m,...allies(S,p).map(q=>act(S,q))])if(['psn','tox'].includes(x.status)){x.status=null;x.tox=0;ev.push({k:'msg',s:`${N(m)}'s Pastel Veil cured ${N(x)}'s poison!`,c:col(p)});ev.push({k:'status',s:posOfMon(S,x),st:null,name:N(x)})}}
 // Checks that run whenever someone has come in: Trace looking again, Pastel Veil, and berries that were held back.
-function entered(S,ev){for(const p of bySpeed(S,actives(S))){const m=act(S,p);if(!m||m.fainted)continue;if(m.ability==='trace'&&traceNow(S,p,ev))startAbility(S,p,ev,true);pastelVeil(S,p,ev);itemReady(S,p,ev)}}
+function entered(S,ev){for(const p of bySpeed(S,actives(S))){const m=act(S,p);if(!m||m.fainted)continue;if(m.ability==='trace'&&traceNow(S,p,ev))startAbility(S,p,ev,true);pastelVeil(S,p,ev);itemReady(S,p,ev)}paradoxCheck(S,ev)}
 // Commander: Tatsugiri hides inside a partner Dondozo, which gets +2 to every stat (double battles only).
 function commander(S,ev){if(S.n!==2)return;for(const p of actives(S)){const m=act(S,p);if(m.ability!=='commander'||!spName(m).startsWith('Tatsugiri')||m.cmd)continue;
  const q=allies(S,p).find(q=>spName(act(S,q)).startsWith('Dondozo')&&!act(S,q).commanded);if(q==null)continue;const d=act(S,q);
@@ -536,7 +547,7 @@ function endTurn(S,ev){S.q=[];
   // Weather
   if(S.weather.left&&--S.weather.left===0){say(`The ${WN[S.weather.k].toLowerCase()} faded.`);S.weather={k:null,left:0};ev.push({k:'wx',w:null});fieldForms(S,ev,null,'wx')}
   const W=wk(S);if(W)each((p,m)=>{const a=m.ability;
-   if(W==='sand'&&!m.ty.some(t=>t===8||t===12||t===16)&&!['overcoat','sandveil','sandrush','sandforce'].includes(a)&&m.semi!=='ground'&&m.semi!=='water')hurt(p,1/16,`${N(m)} is buffeted by the sandstorm!`);
+   if(W==='sand'&&!m.ty.some(t=>t===8||t===12||t===16)&&!['overcoat','sandveil','sandrush','sandforce'].includes(a)&&held(S,m)!=='goggles'&&m.semi!=='ground'&&m.semi!=='water')hurt(p,1/16,`${N(m)} is buffeted by the sandstorm!`);
    if(a==='solarpower'&&W==='sun')hurt(p,1/8);
    if(a==='dryskin'){if(W==='rain')heal(S,p,m.maxhp/8,ev,'Dry Skin');else if(W==='sun')hurt(p,1/8,`${N(m)}'s skin dries out in the sun!`)}
    if(a==='raindish'&&W==='rain'||a==='icebody'&&W==='snow')heal(S,p,m.maxhp/16,ev,ABILITY(a))});
@@ -653,7 +664,7 @@ function aimable(S,p,mv){const tg=mv.tg||'n';if(tg==='P')return[p,...allies(S,p,
 
 // ===================== AI =====================
 function estDmg(S,as,ds,mvid,spread){const mv=MV[mvid];if(mv.c==='X')return 0;const a=act(S,as),d=act(S,ds),r=calc(S,as,ds,mv,{roll:92,spread,hit:mv.e.ma&&mv.e.multi===3?2:1});let acc=mv.a?mv.a/100:1;if(mv.e.sure&&wk(S)===mv.e.sure)acc=1;
- const n=mv.e.multi;const hits=Array.isArray(n)?(a.ability==='skilllink'?n[1]:(n[0]+n[1])/2):n||1;return r.dmg*hits*acc/d.maxhp}
+ const n=mv.e.multi;const hits=Array.isArray(n)?(a.ability==='skilllink'?n[1]:held(S,a)==='dice'?4.5:(n[0]+n[1])/2):n||1;return r.dmg*hits*acc/d.maxhp}
 function withActive(S,p,i,fn){const sd=S.sides[sideOf(p)],k=slotOf(p),old=sd.on[k];sd.on[k]=i;try{return fn()}finally{sd.on[k]=old}}
 function threat(S,fp,tp){const f=act(S,fp);if(!f||f.fainted||f.recharging)return 0;return Math.max(0,...f.mv.map(x=>SLOW_HITS.has(MV[x].key)?0:estDmg(S,fp,tp,x)))}
 const maxThreat=(S,tp)=>Math.max(0,...foes(S,tp,false).map(f=>threat(S,f,tp)));
@@ -674,10 +685,17 @@ function leadValue(S,s,i){const m=S.sides[s].team[i],F=S.sides[1-s].team;let v=0
 // Would this move do nothing to that target, whatever the dice say? (Type immunity of attacks is part of the damage estimate.)
 function aiBlocked(S,p,q,mv){if(q==null||q===p||!live(S,q))return false;const m=act(S,p),d=act(S,q),mb=breaker(m,mv),da=mb?'':d.ability,X=mv.c==='X',e=mv.e,ally=sideOf(q)===sideOf(p),pri=priority(m,mv,S);
  if(pri>0&&!ally&&(S.terrain.k==='psychic'&&grounded(d,S)||!mb&&[d,...allies(S,q).map(x=>act(S,x))].some(x=>['dazzling','armortail','queenlymajesty'].includes(x.ability))))return true;
- if(e.sound&&da==='soundproof'||e.bullet&&da==='bulletproof'||e.wind&&da==='windrider'||e.powder&&(d.ty.includes(4)||da==='overcoat'))return true;
+ // In the air, underground or underwater: out of reach for whoever moves before it comes back out.
+ if(!canReach(S,m,d,mv)&&(pri>0||speed(S,p)>speed(S,q)!==twisted(S)))return true;
+ if(e.sound&&da==='soundproof'||e.bullet&&da==='bulletproof'||e.wind&&da==='windrider'||e.powder&&(d.ty.includes(4)||da==='overcoat'||held(S,d)==='goggles'))return true;
  const t=moveType(S,m,mv).type;if(t>=0&&absorbType[da]===t&&(!X||e.st||e.tb))return true;
  if(!X)return false;
  return da==='goodasgold'||e.rf&&(da==='magicbounce'||!!d.v.coat)||d.v.sub&&!subSafe(m,mv)||m.ability==='prankster'&&!ally&&d.ty.includes(15)||mv.key==='thunderwave'&&effOf(S,m,d,mv,t,da)===0||!!(e.st||e.cf||mv.key==='yawn')&&guarded(S,q,m)}
+// Something a partner is already doing this turn, so doing it again would fail or undo it (two Trick Rooms cancel out): a name for it, or null.
+function aiOnce(S,p,mv,t){if(mv.c!=='X')return null;const e=mv.e,k=mv.key;if(e.wx)return'weather';if(e.tr)return'terrain';if(e.scr)return'scr'+e.scr;if(e.hz)return e.hz==='spikes'||e.hz==='tspikes'?null:'hz'+e.hz;
+ if(['trickroom','magicroom','wonderroom','gravity','tailwind','safeguard','mist','luckychant','haze','healbell','aromatherapy','defog','courtchange','perishsong','fairylock','wideguard','quickguard','matblock','craftyshield','followme','ragepowder','chillyreception'].includes(k))return k==='ragepowder'?'followme':k==='aromatherapy'?'healbell':k==='chillyreception'?'weather':k;
+ if(t==null||sideOf(t)===sideOf(p))return null;if(e.st||k==='yawn')return'status'+t;
+ return e.cf||e.att||['leechseed','taunt','encore','torment','disable','curse','nightmare','meanlook','block','spiderweb','octolock','tarshot','healblock','embargo','gastroacid','worryseed','simplebeam','soak','roar','whirlwind'].includes(k)?k+t:null}
 // What a status condition is worth against this Pokémon right now.
 function stWorth(S,st,p,q){const f=act(S,q),phys=f.mv.filter(x=>MV[x].c==='P').length,spec=f.mv.filter(x=>MV[x].c==='S').length,hp=f.hp/f.maxhp;
  if(f.ability==='magicguard'&&st!=='par'&&st!=='slp'&&st!=='frz'||['guts','quickfeet','marvelscale'].includes(f.ability)&&st!=='slp'||f.ability==='poisonheal'&&PSN.includes(st)||f.mv.some(x=>MV[x].key==='rest')&&st!=='slp')return .08;
@@ -690,7 +708,7 @@ const SLOW_HITS=new Set(['futuresight','doomdesire','bide','counter','mirrorcoat
 function aiCatch(S,p,t,mv,x){const{me,hpF,inc,fast}=x,foe=act(S,t),k=mv.key;
  switch(k){case'fakeout':case'firstimpression':return me.acts?0:1;case'dreameater':return asleep(foe)?1:0;case'snore':return asleep(me)?1:0;
   case'lastresort':return me.mv.length>1&&me.mv.every(i=>MV[i].key==='lastresort'||(me.usedMv||[]).includes(i))?1:0;case'spitup':return me.v.stock?1:0;
-  case'fling':return FLING[held(S,me)]?.8:0;case'naturalgift':return GIFT[held(S,me)]?.8:0;case'poltergeist':return foe.it==='none'?0:1;case'steelroller':return S.terrain.k?1:0;
+  case'fling':return flingPow(S,me)?.8:0;case'naturalgift':return GIFT[held(S,me)]?.8:0;case'poltergeist':return foe.it==='none'?0:1;case'steelroller':return S.terrain.k?1:0;
   case'focuspunch':return inc>.05&&!me.v.sub?.25:.8;case'suckerpunch':case'thunderclap':return .8;case'upperhand':return .15;case'futuresight':case'doomdesire':return S.sides[sideOf(t)].fut?.[slotOf(t)]?0:.7;
   case'bide':return .1;case'counter':case'mirrorcoat':case'metalburst':case'comeuppance':return 0;case'shelltrap':return .3;case'synchronoise':return foe.ty.some(y=>me.ty.includes(y))?1:0;case'burnup':return me.ty.includes(1)?1:0;case'doubleshock':return me.ty.includes(3)?1:0;
   case'hyperspacefury':return spName(me)==='Hoopa-Unbound'?1:0;case'aurawheel':return spName(me).startsWith('Morpeko')?1:0;case'finalgambit':return hpF<.5||me.hp>=foe.hp?.6:0;case'endeavor':return me.hp<foe.hp?.8:0;
@@ -729,7 +747,8 @@ function styleBias(S,st,mv,x){if(!mv)return 0;const X=mv.c==='X',e=mv.e;switch(s
  case'ghost':return Math.min(.3,(st.fav?.[mv.key]||0)*.35);
  default:return 0}}
 function aiSlot(S,p,taken,plan={}){const r=aiRank(S,p,taken,plan);if(r.done)return r.done;
- const a=r.sw||r.scored[0].a;if(!r.sw&&r.scored[0].hit)for(const[q,y]of r.scored[0].hit)plan[q]=(plan[q]||0)+y;return a}
+ const a=r.sw||r.scored[0].a;if(!r.sw&&r.scored[0].hit)for(const[q,y]of r.scored[0].hit)plan[q]=(plan[q]||0)+y;
+ if(!r.sw&&r.scored[0].once)(plan.once??=new Set()).add(r.scored[0].once);return a}
 // Every action of one Pokémon with its worth, best first (scored), and the switch it would rather make (sw). done: nothing to decide.
 function aiRank(S,p,taken,plan={}){const s=sideOf(p),sd=S.sides[s],diff=S.cfg.diff,me=act(S,p),moves=legalMoves(S,p);if(moves[0].forced||me.cmd)return{done:moves[0]};
  const fs=foes(S,p,false);if(!fs.length)return{done:moves[0]};
@@ -743,13 +762,13 @@ function aiRank(S,p,taken,plan={}){const s=sideOf(p),sd=S.sides[s],diff=S.cfg.di
   const dead=sd.team.map((m,j)=>j).filter(j=>sd.team[j].fainted);if(dead.length&&inc<.25&&hpF>.6){const id=['maxrevive','revive'].find(id=>k[id]>0&&!taken.has('item'+id));if(id)return{done:{k:'item',id,on:dead.sort((a,b)=>sd.team[b].sx.ko-sd.team[a].sx.ko)[0]}}}}
  const x={S,p,t:main,me,foe,sd,hpF,inc,fast:myFast,safe:inc<.35,locked,bench:bench(S,s).length,pal:pals.length?act(S,pals[0]):null,sick:sd.team.some(m=>!m.fainted&&m.status),weak:sd.team.some((m,i)=>!m.fainted&&!sd.on.includes(i)&&(m.status||m.hp*2<m.maxhp)),foeUp:ups(foe)};
  const left=q=>Math.max(0,act(S,q).hp/act(S,q).maxhp-(plan[q]||0)),choice=CHOICE.has(held(S,me));
- const scored=moves.map(a=>{if(a.i<0)return{a,v:.1,d:.1};const mv=MV[me.mv[a.i]];let v,t=main,dmg=0,hits=[],dead=false;
+ const scored=moves.map(a=>{if(a.i<0)return{a,v:.1,d:.1};const mv=MV[me.mv[a.i]];let v,t=main,dmg=0,hits=[],dead=false,once=null;
   if(mv.c!=='X'){const tg=mv.tg||'n';let d;
    if(tg==='F'||tg==='A'){const hit=positions(S).filter(q=>q!==p&&live(S,q)&&adj(S,p,q)&&!act(S,q).cmd&&(tg==='A'||sideOf(q)!==s));const spread=hit.length>1;d=0;for(const q of hit){const y=aiBlocked(S,p,q,mv)?0:estDmg(S,p,q,me.mv[a.i],spread);d+=sideOf(q)===s?-y*1.5:Math.min(y,left(q));if(sideOf(q)!==s)hits.push([q,y])}}
    else{let best=-1;for(const q of (S.n>1&&aimable(S,p,mv).length?aimable(S,p,mv).filter(q=>sideOf(q)!==s):[main])){const y=aiBlocked(S,p,q,mv)?0:estDmg(S,p,q,me.mv[a.i]),f=left(q),val=f<=0?y*.05:Math.min(y,f)+(y>=f?1:0);if(val>best){best=val;t=q;d=f<=0?y*.05:y}}if(best<0)d=0;else hits.push([t,d])}
-   dmg=d;const foeF=act(S,t)?left(t)||1:1,now=!SLOW_HITS.has(mv.key);v=Math.min(d,foeF)*1.2;if(d>=foeF&&now){v+=1;if(myFast||mv.pr>0)v+=.6}
+   dmg=d;dead=d<=0;const foeF=act(S,t)?left(t)||1:1,now=!SLOW_HITS.has(mv.key);v=Math.min(d,foeF)*1.2;if(d>=foeF&&now){v+=1;if(myFast||mv.pr>0)v+=.6}
    if(mv.e.rc)v-=d*mv.e.rc*.5;if(mv.e.dr)v+=Math.min(d,foeF)*mv.e.dr*.4;if(mv.e.sb&&(mv.e.sb.spa<0||mv.e.sb.atk<0||mv.e.sb.def<0))v-=.08;
-   if(mv.e.piv){if(locked)v-=.4;else v+=.05}if(mv.e.st&&d>0&&canStatus(S,t,mv.e.st[0],me))v+=mv.e.st[1]/100*.25;v*=aiCatch(S,p,t,mv,x)}
+   if(mv.e.piv){if(locked)v-=.4;else v+=.05}if(mv.e.st&&d>0&&canStatus(S,t,mv.e.st[0],me))v+=mv.e.st[1]/100*.25;const left_=aiCatch(S,p,t,mv,x);v*=left_;if(!left_)dmg=0}
   else{v=.05;const safe=x.safe,h=AI_ST[mv.key];
    if(mv.e.sb)v=hpF>.6&&(safe||inc<hpF*.45)?sbWorth(me,mv.e.sb,myFast)*(safe?1:.6):.02;
    if(mv.e.tb)v=sideOf(main)!==s&&Object.keys(mv.e.tb).some(y=>foe.bo[y]>-2)&&!foe.v.sub?.2:.02;
@@ -764,8 +783,9 @@ function aiRank(S,p,taken,plan={}){const s=sideOf(p),sd=S.sides[s],diff=S.cfg.di
    if(!myFast&&inc>=hpF&&mv.key!=='destinybond')v*=.2;
    // Choice items lock their holder into what it picks: a status move is rarely worth that.
    if(choice&&!['trick','switcheroo','partingshot'].includes(mv.key))v*=.3;
-   if(!['S','L','P','Y'].includes(mv.tg||'n')&&aiBlocked(S,p,t,mv)){v=0;dead=true}}
-  const v0=v;if(diff==='easy')v=v*.4+Math.random()*.6;else if(diff==='normal')v+=Math.random()*.15;else v+=Math.random()*.04;if(dead)v-=.6;return{a:{...a,...(S.n>1&&aimable(S,p,mv).length?{t}:{})},v,b:v0,d:dmg,hit:hits}});
+   if(!['S','L','P','Y'].includes(mv.tg||'n')&&aiBlocked(S,p,t,mv)){v=0;dead=true}
+   if(S.n>1){once=aiOnce(S,p,mv,t);if(once&&plan.once?.has(once)){v=0;dead=true}}}
+  const v0=v;if(diff==='easy')v=v*.4+Math.random()*.6;else if(diff==='normal')v+=Math.random()*.15;else v+=Math.random()*.04;if(dead)v-=.6;return{a:{...a,...(S.n>1&&aimable(S,p,mv).length?{t}:{})},v,b:v0,d:dmg,hit:hits,once}});
  // A personality only leans towards moves that do something right now (no Recover at full health, no rocks already up).
  const st=sd.style;if(st)for(const o of scored)if(o.a.i>=0&&(o.b==null||o.b>.03))o.v+=styleBias(S,st,MV[me.mv[o.a.i]],{...x,s});
  scored.sort((x,y)=>y.v-x.v);const out={scored,sw:null,x};
@@ -779,7 +799,8 @@ function aiRank(S,p,taken,plan={}){const s=sideOf(p),sd=S.sides[s],diff=S.cfg.di
   // Nothing it can do here matters, or the match-up is clearly lost: let someone else take over. Not straight after coming in,
   // and not when it is nearly down (the free switch after it faints is worth more).
   else if(hpF>.25&&bestOut<1&&S.turn-(me.inT??-9)>1){const hurt=Math.max(0,...scored.map(o=>o.d||0)),stuck=hurt<.06&&bestOut<.3,bad=inc>=.34&&hurt<inc*.7&&bestOut<.55;
-   if(stuck||bad){const now=matchup(S,p,sd.on[slotOf(p)]);let b=-1,bv=-1e9;for(const i of legalSwitches(S,p).filter(i=>!taken.has(i))){const v=matchup(S,p,i)-withActive(S,p,i,()=>maxThreat(S,p))*.4;if(v>bv){bv=v;b=i}}
+   // Held to one move that can only fail (First Impression with a Choice item): anyone else is better.
+   if(stuck||bad){const now=scored.length===1&&!hurt?-9:matchup(S,p,sd.on[slotOf(p)]);let b=-1,bv=-1e9;for(const i of legalSwitches(S,p).filter(i=>!taken.has(i))){const v=matchup(S,p,i)-withActive(S,p,i,()=>maxThreat(S,p))*.4;if(v>bv){bv=v;b=i}}
     if(b>=0&&bv-now>(stuck?.1:diff==='hard'?.35:.6))out.sw={k:'switch',to:b}}}}
  return out}
 // ---------- Hard: thinking a turn ahead ----------
@@ -794,10 +815,10 @@ function aiThink(S,s){const st=S.sides[s].style;if(S.cfg.diff!=='hard'||S.phase!
  // Each Pokémon's best few options; in double and triple battles, the combinations of them.
  const slots=Array.from({length:S.n},(_,k)=>posOf(s,k)),keep=S.n===1?3:S.n===2?3:2;let bag=false;
  const opts=slots.map(p=>{if(!live(S,p))return[{a:{k:'pass'},v:0}];const r=aiRank(S,p,new Set());if(r.done){if(r.done.k==='item')bag=true;return[{a:r.done,v:1}]}
-  const l=r.scored.filter(o=>o.a.i>=0).slice(0,keep).map(o=>({a:o.a,v:o.v}));if(!l.length)l.push({a:r.scored[0].a,v:0});
+  const l=r.scored.filter(o=>o.a.i>=0).slice(0,keep).map(o=>({a:o.a,v:o.v,once:o.once}));if(!l.length)l.push({a:r.scored[0].a,v:0});
   if(st?.k!=='allout'&&!r.x.locked){const sw=(S.n===1?legalSwitches(S,p).map(i=>({i,v:matchup(S,p,i)})).sort((a,b)=>b.v-a.v).slice(0,2).map(o=>o.i):[]);if(r.sw&&!sw.includes(r.sw.to))sw.push(r.sw.to);for(const i of sw)l.push({a:{k:'switch',to:i},v:r.sw?.to===i?r.scored[0].v+.1:0})}return l});
  if(bag&&S.n>1)return aiChoose(S,s);
- let cand=[{a:[],v:0}];for(const o of opts)cand=cand.flatMap(c=>o.filter(x=>x.a.k!=='switch'||!c.a.some(y=>y.k==='switch'&&y.to===x.a.to)).map(x=>({a:[...c.a,x.a],v:c.v+Math.min(1,x.v)})));
+ let cand=[{a:[],v:0,once:[]}];for(const o of opts)cand=cand.flatMap(c=>o.filter(x=>(x.a.k!=='switch'||!c.a.some(y=>y.k==='switch'&&y.to===x.a.to))&&!(x.once&&c.once.includes(x.once))).map(x=>({a:[...c.a,x.a],v:c.v+Math.min(1,x.v),once:x.once?[...c.once,x.once]:c.once})));
  if(cand.length<2)return aiChoose(S,s);if(cand.length>14)cand=cand.sort((a,b)=>b.v-a.v).slice(0,14);
  // The player's likely answers: the best-looking one, and in single battles the hardest hit if that is another.
  const base={...S.cfg,crit:false,rolls:false},replies=[{k:'pass'}];

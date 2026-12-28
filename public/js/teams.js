@@ -9,7 +9,8 @@ const TEAMS=(()=>{let t=ls.get('teams',null);
  const list=t&&typeof t==='object'&&Array.isArray(t.list)?t.list.filter(x=>x&&typeof x.id==='string'&&Array.isArray(x.rows)&&x.rows.length===6).slice(0,TEAMS_MAX).map(x=>({id:x.id.slice(0,12),name:teamNameClean(x.name)||'Team',rows:x.rows})):[];
  if(!list.length)list.push({id:hex(4),name:'My team',rows:teamRows(team)});
  const pri=list.some(x=>x.id===t?.pri)?t.pri:list[0].id,sec=t?.sec!==pri&&list.some(x=>x.id===t?.sec)?t.sec:null;
- list.find(x=>x.id===pri).rows=teamRows(team);
+ // The team in use was damaged or missing: the copy in this list is the good one, so it comes back instead of being written over.
+ const p=list.find(x=>x.id===pri);if(!saveTeamOK&&t?.list)team=restoreTeam(p.rows);p.rows=teamRows(team);
  return {list,pri,sec}})();
 const teamById=id=>TEAMS.list.find(x=>x.id===id);
 const priTeam=()=>teamById(TEAMS.pri),secTeam=()=>TEAMS.sec?teamById(TEAMS.sec):null;

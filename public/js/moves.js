@@ -15,6 +15,10 @@ const refOf=(S,p)=>({s:sideOf(p),i:S.sides[sideOf(p)].on[slotOf(p)]});
 const stillOut=(S,r)=>!!r&&S.sides[r.s].on.includes(r.i)&&!sourceMon(S,r).fainted;
 const ABILITY=k=>AB['pk_'+k]?.[0]||k;
 const FLING={satchel:10,charm:10,orb:30,scarf:10,band:10,visor:10,vest:80,shell:60,berry:10,sitrus:10,oran:10,chesto:10,figy:10,liechi:10,petaya:10,salac:10};
+// The items added later could not be flung in battles saved by older versions (v9). The type berries are 10 like every berry.
+const FLING2={belt:10,muscle:10,glasses:10,scope:30,widelens:10,claw:80,policy:80,bell:30,whiteherb:10,evio:40,balloon:10,boots:80,bright:10,sludge:30,toxicorb:30,flameorb:30,clay:30,damprock:60,heatrock:60,smoothrock:10,icyrock:40,silkscarf:10,charcoal:30,mysticwater:30,magnet:30,miracleseed:30,nevermeltice:30,blackbelt:10,poisonbarb:70,softsand:10,sharpbeak:50,twistedspoon:30,silverpowder:10,hardstone:100,spelltag:30,dragonfang:70,blackglasses:30,metalcoat:30,fairyfeather:10,booster:30,dice:30,amulet:30,cloak:30,goggles:80};
+const flingPow=(S,m)=>{const k=held(S,m);return FLING[k]||(S.cfg.v9||k==='booster'&&PARADOX.includes(m.ability)?0:FLING2[k]||(isBerry(k)?10:0))};
+const FLING_ST={toxicorb:'tox',flameorb:'brn',poisonbarb:'psn'};
 // Natural Gift: [type, power] for each Berry.
 const GIFT={berry:[9,80],sitrus:[10,80],oran:[7,80],chesto:[2,80],figy:[11,80],liechi:[4,100],petaya:[7,100],salac:[6,100]};
 // Hidden Power's type comes from the six IVs.
@@ -66,7 +70,7 @@ function movePower(S,as,ds,a,d,mv,o){if(o.pw!=null)return o.pw;const k=mv.key,p=
   case'return':case'frustration':case'pikapapow':case'veeveevolley':return 102;
   case'trumpcard':return{0:200,1:80,2:60,3:50}[o.pp??4]??40;
   case'spitup':return 100*(a.v.stock?.n||0);
-  case'fling':return FLING[held(S,a)]||0;case'naturalgift':return GIFT[held(S,a)]?.[1]||0;
+  case'fling':return flingPow(S,a);case'naturalgift':return GIFT[held(S,a)]?.[1]||0;
   case'magnitude':return 70;case'present':return 52;
   case'beatup':{const x=(o.crew||[a])[hit-1]||a;return 5+Math.floor(SP[x.sp].bs[1]/10)}
   case'triplekick':return 10*hit;case'tripleaxel':return 20*hit;
@@ -164,7 +168,7 @@ function calc(S,as,ds,mv,o={}){const a=o.a||act(S,as),d=act(S,ds),L=S.cfg.lvl,fl
  if(defKey&&da==='furcoat')D*=2;
  if(defKey&&(da==='marvelscale'&&d.status||da==='grasspelt'&&T==='grassy'||W==='snow'&&d.ty.includes(5))||!defKey&&(di==='vest'||W==='sand'&&d.ty.includes(12)||!mb&&gift([d,...dPals])))D*=1.5;
  if(pd&&pd===(defKey?2:4))D*=5325/4096;
- if(di==='evio'&&canEvolve(d))D*=1.5;
+ if(di==='evio'&&canEvolve(S.cfg.v9?d:d.original||d,S.cfg.v9))D*=1.5;
  let sa=k==='bodypress'?a.bo.def:k==='foulplay'?d.bo.atk:phys?a.bo.atk:a.bo.spa,sd=defKey?d.bo.def:d.bo.spd;
  if(da==='unaware')sa=0;if(aa==='unaware'||flags.ig)sd=0;if(o.crit){sa=Math.max(0,sa);sd=Math.min(0,sd)}
  const defStat=(x,i)=>x.st[S.wonder?6-i:i];
@@ -218,7 +222,7 @@ function targetsOf(S,p,mv,t,fixed){let tg=mv.tg||'n';const m=act(S,p);
  // Follow Me and Rage Powder (and Lightning Rod / Storm Drain for their type) draw single-target moves aimed at that side.
  if(q>=0&&S.n>1&&!fixed&&!['stalwart','propellertail'].includes(m.ability)&&mv.key!=='snipeshot'){
   const sd=S.sides[sideOf(q)],k=sideOf(q)!==sideOf(p)&&sd.follow>=0?sd.on.indexOf(sd.follow):-1,f=k>=0?posOf(sideOf(q),k):-1;
-  if(f>=0&&live(S,f)&&reach(f)&&!(sd.followPowder&&(m.ty.includes(4)||m.ability==='overcoat')))q=f;
+  if(f>=0&&live(S,f)&&reach(f)&&!(sd.followPowder&&(m.ty.includes(4)||m.ability==='overcoat'||held(S,m)==='goggles')))q=f;
   else if(!mv.key.endsWith('pledge')&&!breaker(m,mv)){const type=moveType(S,m,mv).type,want=type===3?'lightningrod':type===2?'stormdrain':null;
    const rod=want?positions(S).find(x=>reach(x)&&act(S,x).ability===want):undefined;if(rod!=null)q=rod}}
  return q>=0?[q]:[]}
@@ -245,7 +249,7 @@ function abilityCures(S,p,ev){const m=act(S,p),a=m.ability;
 const CANT_SUPPRESS=new Set(['multitype','zenmode','stancechange','schooling','rkssystem','shieldsdown','comatose','disguise','gulpmissile','iceface','zerotohero','terashift','battlebond','powerconstruct','asoneglastrier','asonespectrier']);
 const CANT_COPY=NO_COPY,CANT_SWAP=new Set([...NO_COPY].filter(a=>!['imposter','trace','forecast','flowergift','receiver','powerofalchemy'].includes(a)));
 // Takes a held item away; Sticky Hold keeps it. Returns the item, or null.
-function takeItem(S,q,by){const d=act(S,q);if(d.it==='none'||d.ability==='stickyhold'&&d.hp>0&&by!=null&&by!==q&&!breaker(act(S,by),{e:{},c:'P'}))return null;const it=d.it;d.it='none';d.unburden=d.ability==='unburden';return it}
+function takeItem(S,q,by){const d=act(S,q);if(d.it==='none'||d.it==='booster'&&PARADOX.includes(d.ability)||d.ability==='stickyhold'&&d.hp>0&&by!=null&&by!==q&&!breaker(act(S,by),{e:{},c:'P'}))return null;const it=d.it;d.it='none';d.unburden=d.ability==='unburden';return it}
 function giveItem(S,p,it,ev){const m=act(S,p);m.it=it;m.unburden=false;m.lock=-1;itemReady(S,p,ev)}
 // A Berry that is useful right now is eaten the moment its holder gets it.
 function itemReady(S,p,ev){const m=act(S,p),k=held(S,m);if(m.fainted||nerved(S,p))return;if(k==='berry'&&(m.status||m.conf>0)||k==='chesto'&&m.status==='slp')eatBerry(S,p,ev);else berryCheck(S,p,ev)}
@@ -465,7 +469,7 @@ const TRY={
  poltergeist:c=>act(c.S,c.tgts[0]).it!=='none',
  snore:c=>asleep(c.m),spitup:c=>!!c.m.v.stock?.n,belch:c=>!!c.m.ate,
  lastresort:c=>{const o=c.m.mv.filter(id=>id!==c.mv.id);return o.length>0&&c.m.mv.includes(c.mv.id)&&o.every(id=>(c.m.usedMv||[]).includes(id))},
- fling:c=>!!FLING[held(c.S,c.m)],naturalgift:c=>!!GIFT[held(c.S,c.m)],
+ fling:c=>!!flingPow(c.S,c.m),naturalgift:c=>!!GIFT[held(c.S,c.m)],
  steelroller:c=>!!c.S.terrain.k,burnup:c=>c.m.ty.includes(1),doubleshock:c=>c.m.ty.includes(3),
  hyperspacefury:c=>spName(c.m)==='Hoopa-Unbound'||`But ${N(c.m)} can't use the move!`,darkvoid:c=>spName(c.m).startsWith('Darkrai')||c.by==='bounce'||`But ${N(c.m)} can't use the move!`,aurawheel:c=>spName(c.m).startsWith('Morpeko')||`But ${N(c.m)} can't use the move!`,
  counter:c=>!!c.m.hitBy?.P,mirrorcoat:c=>!!c.m.hitBy?.S,metalburst:c=>!!c.m.hitBy?.A,comeuppance:c=>!!c.m.hitBy?.A,
@@ -509,7 +513,7 @@ const HIT={
  freezyfrost:c=>{for(const q of actives(c.S))clearBoosts(act(c.S,q));c.say('All stat changes were eliminated!','x')},
  flameburst:c=>{for(const q of allies(c.S,c.q,true))if(chip(c.S,q,act(c.S,q).maxhp/16,c.ev))c.say(`The bursting flame hit ${N(act(c.S,q))}!`,'x')},
  smellingsalts:c=>{if(c.d.status==='par'){gone(c.S,c.q,c.ev);c.say(`${N(c.d)} was cured of paralysis!`,'x')}},wakeupslap:c=>{if(c.d.status==='slp'){gone(c.S,c.q,c.ev);c.say(`${N(c.d)} woke up!`,'x')}},
- sparklingaria:c=>{if(c.d.status==='brn'&&!c.noExtra&&(c.spread||c.d.ability!=='shielddust'||breaker(c.m,c.mv))){gone(c.S,c.q,c.ev);c.say(`${N(c.d)}'s burn was healed!`,'x')}},
+ sparklingaria:c=>{if(c.d.status==='brn'&&!c.noExtra&&(c.spread||(c.d.ability!=='shielddust'||breaker(c.m,c.mv))&&held(c.S,c.d)!=='cloak')){gone(c.S,c.q,c.ev);c.say(`${N(c.d)}'s burn was healed!`,'x')}},
  smackdown:ground,thousandarrows:ground,thousandwaves:c=>trap(c.S,c.p,c.q,c.ev),
  jawlock:c=>{if(!c.m.v.trap&&!c.d.v.trap&&!c.m.ty.includes(13)&&!c.d.ty.includes(13)&&c.d.hp>0&&c.m.hp>0){c.d.v.trap=refOf(c.S,c.p);c.m.v.trap=refOf(c.S,c.q);c.say('Neither Pokémon can run away!','x')}},
  sappyseed:c=>{if(!c.d.ty.includes(4)&&!c.d.v.seed){c.d.v.seed={p:c.p};c.say(`${N(c.d)} was seeded!`,col(c.q))}},
@@ -754,10 +758,12 @@ function accurate(S,p,q,mv,m=act(S,p)){const d=act(S,q),mb=breaker(m,mv),da=mb?'
  const see=mv.e.ig||['keeneye','mindseye','illuminate','unaware'].includes(m.ability);let st=da==='unaware'?0:m.bo.acc;if(!see)st-=d.v.fore||d.v.miracle?Math.min(0,d.bo.eva):d.bo.eva;st=clamp(st,-6,6);
  if(st>0)acc=Math.floor(acc*(3+st)/3);else if(st<0)acc=Math.floor(acc*3/(3-st));
  if(S.cfg.sure)return true;return rnd(S)*100<acc}
+// Can this move touch a Pokémon that is in the air, underground or underwater? (Always, when it is not.)
+const canReach=(S,m,d,mv)=>!d.semi||m.v.aim&&d===sourceMon(S,m.v.aim)||m.ability==='noguard'||d.ability==='noguard'||mv.key==='toxic'&&m.ty.includes(7)||d.semi==='ground'&&!!mv.e.quake||d.semi==='air'&&!!mv.e.hitsAir||d.semi==='water'&&!!mv.e.hitsWater;
 // Everything that can keep a move from affecting one target: hiding, protection, abilities, immunities and plain missing.
 function avoids(S,p,q,mv,mt,ev,o,ctx){const m=act(S,p),d=act(S,q),s=sideOf(p),t=S.sides[sideOf(q)],ally=sideOf(q)===s,mb=breaker(m,mv),da=mb?'':d.ability,say=(x,c=col(p))=>ev.push({k:'msg',s:x,c}),ct=contact(m,mv),X=mv.c==='X',e=mv.e;
  const aimed=m.v.aim&&d===sourceMon(S,m.v.aim)||m.ability==='noguard'||d.ability==='noguard'||mv.key==='toxic'&&m.ty.includes(7);
- if(d.semi&&q!==p&&!aimed&&!(d.semi==='ground'&&e.quake||d.semi==='air'&&e.hitsAir||d.semi==='water'&&e.hitsWater)){ev.push({k:'miss',s:q,name:N(d),why:d.semi});return true}
+ if(q!==p&&!canReach(S,m,d,mv)){ev.push({k:'miss',s:q,name:N(d),why:d.semi});return true}
  const pri=o.pri??(o.by?mv.pr:priority(m,mv,S)),none=(x=`It doesn't affect ${N(d)}...`)=>{say(x,'x');return true};
  if(q===p)return false;
  if(pri>0&&!ally&&S.terrain.k==='psychic'&&grounded(d,S)&&!['S','L'].includes(mv.tg))return none(`${N(d)} is shielded by the Psychic Terrain!`);
@@ -778,7 +784,7 @@ function avoids(S,p,q,mv,mt,ev,o,ctx){const m=act(S,p),d=act(S,q),s=sideOf(p),t=
  // Magic Bounce and Magic Coat send status moves back.
  if(X&&e.rf&&o.by!=='bounce'&&(da==='magicbounce'||d.v.coat)){say(`${N(d)} bounced the ${mv.n} back!`,'x');ctx.bounced=true;useMove(S,q,{k:'move',i:-2,id:mv.id,t:p},ev,{by:'bounce'});return true}
  if(ally&&da==='telepathy'&&!X)return none(`${N(d)} avoids attacks by its ally Pokémon!`);
- if(e.sound&&da==='soundproof'||e.bullet&&da==='bulletproof'||X&&da==='goodasgold'||e.powder&&(d.ty.includes(4)||da==='overcoat')||e.ohko&&da==='sturdy')return none('It has no effect on '+N(d)+'.');
+ if(e.sound&&da==='soundproof'||e.bullet&&da==='bulletproof'||X&&da==='goodasgold'||e.powder&&(d.ty.includes(4)||da==='overcoat'||held(S,d)==='goggles')||e.ohko&&da==='sturdy')return none('It has no effect on '+N(d)+'.');
  if(e.wind&&da==='windrider'){say(`${N(d)} rides the wind!`,'x');boost(S,q,{atk:1},ev);return true}
  if(absorbType[da]===mt.type&&mt.type>=0){say(N(d)+' activated '+ABILITY(da)+'!','x');if(!ally){sxAdd(d,'imm');if(d.abSeen)sxAdd(m,'waste')}d.abSeen=true;
   if(da==='wellbakedbody')boost(S,q,{def:2},ev);else if(['waterabsorb','voltabsorb','eartheater','dryskin'].includes(da))heal(S,q,d.maxhp/4,ev,ABILITY(da));
@@ -825,7 +831,9 @@ function land(S,p,q,dm,ev,{mv,e=1,crit=false,c='P',type=-1,mb=false,bonk}={}){co
  return{done,before}}
 // How many times a move hits.
 function hitCount(S,m,mv,o,ctx){const n=mv.e.multi;if(ctx.n)return ctx.n;if(mv.key==='watershuriken'&&spName(m)==='Greninja-Ash'&&m.ability==='battlebond')return 3;
- if(Array.isArray(n)){if(m.ability==='skilllink')return n[1];if(n[0]===2&&n[1]===5){const r=ri(S,20);return r<7?2:r<14?3:r<17?4:5}return n[0]+ri(S,n[1]-n[0]+1)}
+ // Loaded Dice: 4 or 5 hits instead of 2 to 5, and 4 to 10 for Population Bomb.
+ const dice=held(S,m)==='dice';if(dice&&n===10&&m.ability!=='skilllink')return 4+ri(S,7);
+ if(Array.isArray(n)){if(m.ability==='skilllink')return n[1];if(dice&&n[1]===5)return 4+ri(S,2);if(n[0]===2&&n[1]===5){const r=ri(S,20);return r<7?2:r<14?3:r<17?4:5}return n[0]+ri(S,n[1]-n[0]+1)}
  return n||1}
 const NO_BOND=new Set(['endeavor','finalgambit','fling','selfdestruct','explosion','rollout','iceball','futuresight','doomdesire','dynamaxcannon','dragondarts']);
 // One target of an attack: everything from connecting to the last added effect.
@@ -841,7 +849,7 @@ function strike(S,p,q,a,mv,mt,ev,o,ctx){const m=act(S,p),d=act(S,q),s=sideOf(p),
  const c={S,p,m,s,sd,ev,mv,mt,a,say,q,d,noExtra:ctx.noExtra,spread:o.spread},start=d.hp,shell=start===d.maxhp;let n=0,total=0,last=null,wasCrit=false;
  for(let h=1;h<=hits;h++){
   if(m.hp<=0&&!mv.e.explode||d.hp<=0||h>1&&m.status==='slp'&&!['snore'].includes(mv.key)&&!o.by)break;
-  if(h>1&&mv.e.ma&&m.ability!=='skilllink'&&!accurate(S,p,q,mv))break;
+  if(h>1&&mv.e.ma&&m.ability!=='skilllink'&&held(S,m)!=='dice'&&!accurate(S,p,q,mv))break;
   const cc=critChance(S,m,d,q,mv,da),crit=cc>=1||cc>0&&rnd(S)<cc;
   const r=calc(S,p,q,mv,{crit,roll:damageRoll(S),spread:o.spread,echo:o.by==='echo',hit:h,bond:bond&&h===2,pw:ctx.pw,pp:ctx.pp,crew:ctx.crew,chase:ctx.chase,round:ctx.round,pledge:ctx.pledge,lucky:ctx.lucky,first15:ctx.first15,wave:ctx.wave,shell,quarter:ctx.quarter===q});
   if(r.e===0)break;const phys=r.phys??mv.c==='P',cls=phys?'P':'S',ct=contact(m,mv)||mv.key==='shellsidearm'&&phys&&m.ability!=='longreach';last=r;n++;ctx.ok=true;
@@ -862,7 +870,7 @@ function strike(S,p,q,a,mv,mt,ev,o,ctx){const m=act(S,p),d=act(S,q),s=sideOf(p),
    if(done&&d.it==='balloon'){useUp(S,q,'balloon',ev);say(`${N(d)}'s Air Balloon popped!`,'x')}
    if(done&&r.e>1&&d.hp>0&&held(S,d)==='policy'){useUp(S,q,'policy',ev);say(`${N(d)}'s Weakness Policy activated!`,'x');boost(S,q,{atk:2,spa:2},ev)}}
   // ---- the move's own effects on the target ----
-  const sg=ctx.sg,noSec=ctx.noExtra||da==='shielddust',roll=x=>rnd(S)*100<x*sg;
+  const sg=ctx.sg,noSec=ctx.noExtra||da==='shielddust'||held(S,d)==='cloak',roll=x=>rnd(S)*100<x*sg;
   if(d.hp>0&&!noSec){
    // In a terrain, Secret Power's terrain effect replaces its usual paralysis chance.
    if(mv.e.st&&!(mv.key==='secretpower'&&S.terrain.k)&&roll(mv.e.st[1]))setStatus(S,q,mv.e.st[0],ev,m,{mb});
@@ -871,6 +879,7 @@ function strike(S,p,q,a,mv,mt,ev,o,ctx){const m=act(S,p),d=act(S,q),s=sideOf(p),
    if(mv.e.cf&&roll(mv.e.cf))confuse(S,q,ev,false,m,mv.key==='axekick'?3:2);
    const x=SEC[mv.key];if(x&&roll(x[0]))x[1](c)}
   if((d.hp>0||['knockoff','thief','covet','bugbite','pluck','flameburst','freezyfrost','incinerate'].includes(mv.key))&&HIT[mv.key])HIT[mv.key](c);
+  if(mv.key==='fling'&&FLING_ST[ctx.item]&&d.hp>0&&!noSec)setStatus(S,q,FLING_ST[ctx.item],ev,m,{mb});
   if(ctx.item&&mv.key==='fling'&&isBerry(ctx.item)&&d.hp>0)eatBerry(S,q,ev,ctx.item,true);
   if(mv.e.dr&&done){const x=Math.max(1,Math.round(done*mv.e.dr));if(d.ability==='liquidooze'){if(chip(S,p,x,ev))say(`${N(m)} sucked up the liquid ooze!`)}else heal(S,p,x,ev,'drain')}
   // ---- the target reacts ----
@@ -908,7 +917,7 @@ function reactions(S,p,q,ev,x){const{m,d,s,sd,ct,phys,r,crit,done,a,mv,say}=x,dA
  if(ct&&up&&['roughskin','ironbarbs'].includes(dAb)&&m.hp>0){if(chip(S,p,m.maxhp/8,ev))say(`${N(m)} was hurt by ${N(d)}'s ${ABILITY(dAb)}!`,'x')}
  if(m.hp>0&&up){
   if(ct&&['poisonpoint','flamebody','static'].includes(dAb)&&rnd(S)<.3)setStatus(S,p,{poisonpoint:'psn',flamebody:'brn',static:'par'}[dAb],ev,d);
-  if(ct&&dAb==='effectspore'&&!m.ty.includes(4)&&m.ability!=='overcoat'){const n=ri(S,100);if(n<30)setStatus(S,p,n<11?'slp':n<21?'par':'psn',ev,d)}
+  if(ct&&dAb==='effectspore'&&!m.ty.includes(4)&&m.ability!=='overcoat'&&held(S,m)!=='goggles'){const n=ri(S,100);if(n<30)setStatus(S,p,n<11?'slp':n<21?'par':'psn',ev,d)}
   if(ct&&['gooey','tanglinghair'].includes(dAb))boost(S,p,{spe:-1},ev,true,q);
   if(dAb==='spicyspray')setStatus(S,p,'brn',ev,d);
   if(ct&&['mummy','lingeringaroma'].includes(dAb)&&m.ability!==dAb&&!CANT_SUPPRESS.has(m.ability)){say(`${N(m)}'s ability became ${ABILITY(dAb)}!`,'x');setAb(S,p,dAb,ev)}
@@ -922,7 +931,7 @@ function reactions(S,p,q,ev,x){const{m,d,s,sd,ct,phys,r,crit,done,a,mv,say}=x,dA
  if(dAb==='toxicdebris'&&phys)addHazard(S,s===sideOf(q)?1-s:s,'tspikes',ev);
  if(dAb==='sandspit'&&S.weather.k!=='sand')setWeather(S,'sand',ev,null);if(dAb==='seedsower'&&S.terrain.k!=='grassy')setTerrain(S,'grassy',ev);
  if(d.hp<=0)return;
- if(dAb!=='shielddust'){if(ct&&m.ability==='poisontouch'&&rnd(S)<.3)setStatus(S,q,'psn',ev,m);if(m.ability==='toxicchain'&&rnd(S)<.3)setStatus(S,q,'tox',ev,m)}
+ if(dAb!=='shielddust'&&held(S,d)!=='cloak'){if(ct&&m.ability==='poisontouch'&&rnd(S)<.3)setStatus(S,q,'psn',ev,m);if(m.ability==='toxicchain'&&rnd(S)<.3)setStatus(S,q,'tox',ev,m)}
  if(dAb==='justified'&&r.type===15)boost(S,q,{atk:1},ev);
  if(dAb==='weakarmor'&&phys)boost(S,q,{def:-1,spe:2},ev);if(dAb==='stamina')boost(S,q,{def:1},ev);if(dAb==='watercompaction'&&r.type===2)boost(S,q,{def:2},ev);
  if(dAb==='rattled'&&[11,13,15].includes(r.type))boost(S,q,{spe:1},ev);if(dAb==='steamengine'&&[1,2].includes(r.type))boost(S,q,{spe:6},ev);if(dAb==='thermalexchange'&&r.type===1)boost(S,q,{atk:1},ev);

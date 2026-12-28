@@ -1,7 +1,7 @@
 // Pokémon Rift: replays. A battle is decided by its rules, teams, seed and every choice made, so that is all a record keeps (rp).
 // The viewer plays it again on the battle screen: step through turns, jump with the slider, and "Take over from here"
 // turns the replay into a practice battle against the computer from that exact moment (not counted in your record).
-function rpBuild(rp){const teams=rp.teams.map(t=>t.map(sanitizeBuild)),c={...DEF_CFG,...rp.cfg,speed:cfg.speed,narr:cfg.narr};
+function rpBuild(rp){const teams=rp.teams.map(t=>t.map(sanitizeBuild)),c={...DEF_CFG,...rp.cfg,speed:cfg.speed,narr:cfg.narr};if(rp.v&&rp.v!==BATTLE_VERSION)c.v9=true;
  const S=newBattle(c,teams,rp.names,rp.seed,rp.kits||[BAG_KIT,BAG_KIT]);S.ai=true;applyCarry(S,rp.carry);if(rp.style)S.sides[1-(rp.me|0)].style=rp.style;return S}
 // A battle that ended in a forfeit: after the last choice, the leaver's team is out.
 function rpFF(S,rp){if(rp.ff==null||S.phase==='over'||!S.sides[rp.ff])return false;for(const m of S.sides[rp.ff].team){if(!m.fainted){m.ffd=true;m.ffHp=Math.max(0,m.hp)/m.maxhp}else m.ffHp=0;m.hp=0;m.fainted=true}
@@ -37,7 +37,9 @@ async function rpNext(){const R=B?.replay,b=B;if(!R||B.busy)return;
  controls();if(R.auto&&(R.i<R.rp.acts.length||R.rp.ff!=null&&B.S.phase!=='over'))setTimeout(()=>{if(B===b&&B?.replay?.auto)rpNext()},450)}
 function rpExit(){const R=B?.replay;if(!R)return;R.auto=false;clearInterval(R.poll);if(B.busy){B.skip=true}B=R.prev||null;if(B&&R.back==='result'){view='result';render();return}if(!navBack())go(R.back==='battle'?'home':R.back||'profile',true)}
 // Take over from the turn shown: a practice battle from this exact moment. The computer plays the other side.
-function rpTakeOver(){const R=B?.replay;if(!R||B.busy||B.S.phase!=='choose')return;const me=R.rp.me|0,S0=structuredClone(B.S);
+function rpTakeOver(){const R=B?.replay;if(!R||B.busy||B.S.phase!=='choose')return;
+ if(NET.game&&!NET.game.started){askYesNo('Challenge waiting','Cancel your Wi-Fi challenge and battle the computer instead?','Cancel challenge').then(ok=>{if(ok)leaveGame().then(rpTakeOver)});return}
+ const me=R.rp.me|0,S0=structuredClone(B.S);
  S0.cfg={...S0.cfg,speed:cfg.speed,narr:cfg.narr,diff:R.rp.cfg?.diff||S0.cfg.diff||cfg.diff};S0.cfg.reveal=revealOn({...cfg,diff:S0.cfg.diff});const prev=R.prev;B=null;
  const go1=()=>startBattle({state:structuredClone(S0),me,name:S0.sides[1-me].name,intro:`What if? You take over at turn ${S0.turn}. This practice battle doesn’t count in your record.`,
   mode:{k:'whatif',practice:true,label:'What if',againLabel:'Try again',again:()=>{B=null;go1()}}});go1()}

@@ -20,10 +20,11 @@ function storedTeam(roster=team){return roster.map(b=>({...b,pid:SP[b.sp].pid,mo
 function snapshot(){return {team:storedTeam(),cfg:{...cfg},dv:2}}
 // A challenge still waiting: the team you battle with is the one you have now, not the one you had when it was sent.
 function saveLocal(){if(NET.game&&!NET.game.started&&!NET.game.draft)NET.game.g.presence({team:packTeam()}).catch(()=>{});ls.set('save',snapshot());if(typeof teamsSync==='function')teamsSync()}
+let saveTeamOK=false; // the saved team was readable (teams.js uses the copy in the team list when it was not)
 function loadLocal(){
  const s=ls.get('save',null);if(!s||typeof s!=='object')return;
  try{
-  if(Array.isArray(s.team))team=restoreTeam(s.team);
+  if(Array.isArray(s.team)){team=restoreTeam(s.team);saveTeamOK=s.team.length===6&&s.team.every(b=>b&&typeof b==='object'&&(b.pid!=null||b.sp!=null))}
   const c=s.cfg&&typeof s.cfg==='object'?s.cfg:{},o={...DEF_CFG};
   for(const k of Object.keys(DEF_CFG))if(typeof c[k]===typeof DEF_CFG[k]&&Array.isArray(c[k])===Array.isArray(DEF_CFG[k]))o[k]=c[k];
   o.lvl=clamp(o.lvl|0,1,100);o.size=clamp(o.size|0,1,6);o.every=clamp(o.every|0,1,20);o.start=clamp(o.start|0,0,FIELDS.length-1);o.swCD=clamp(o.swCD|0,0,10);
@@ -35,12 +36,17 @@ function loadLocal(){
  }catch{}
 }
 loadLocal();
-function myBattles(){const l=ls.get('battles',[]);return Array.isArray(l)?l:[]}
+// Damaged rows (a hand-edited or half-written backup) are left out, so they can't stop a page, or the game, from opening.
+function myBattles(){const l=ls.get('battles',[]);if(!Array.isArray(l))return[];const ok=o=>!!o&&typeof o==='object'&&!Array.isArray(o),row=l.filter(ok);for(const b of row){for(const k of['mine','theirs'])if(b[k]!=null)b[k]=Array.isArray(b[k])?b[k].filter(ok):[];if(b.d!=null&&!ok(b.d))delete b.d;if(b.rp!=null&&!ok(b.rp))delete b.rp}return row}
 // Up to 200 battles are kept. Only the latest 25 keep their turn-by-turn log and coach advice, the largest parts.
 // Battles older than the 200 kept still count in the totals (ls 'battlesOld').
-const oldTotals=()=>{const o=ls.get('battlesOld',null);return o&&typeof o==='object'?o:{w:0,l:0,d:0,pw:0,pl:0,pd:0,fmt:{}}};
+const oldTotals=()=>{const x=ls.get('battlesOld',null),o=x&&typeof x==='object'?x:{},n=v=>Math.max(0,+v|0),f={};for(const i of[1,2,3]){const y=o.fmt?.[i];if(y&&typeof y==='object')f[i]={w:n(y.w),l:n(y.l),d:n(y.d)}}
+ return{w:n(o.w),l:n(o.l),d:n(o.d),pw:n(o.pw),pl:n(o.pl),pd:n(o.pd),fmt:f}};
 function addBattle(x){const l=myBattles();if(x.id&&l.some(b=>b.id===x.id))return;l.push(x);const k=l.slice(-200);
- const drop=l.slice(0,-200);if(drop.length){const o=oldTotals();for(const b of drop){const res=b.result==='win'?'w':b.result==='loss'?'l':'d';if(b.kind==='online'){o[res]++;const f=(o.fmt[b.fmt]??={w:0,l:0,d:0});f[res]++}else o['p'+res]++}ls.set('battlesOld',o)}for(const b of k.slice(0,-25))if(b.d){delete b.d.log;delete b.d.coach}for(const b of k.slice(0,-12))delete b.rp;ls.set('battles',k)}
+ const drop=l.slice(0,-200),o=drop.length?oldTotals():null;if(o){for(const b of drop){const res=b.result==='win'?'w':b.result==='loss'?'l':'d';if(b.kind==='online'){o[res]++;const f=(o.fmt[b.fmt]??={w:0,l:0,d:0});f[res]++}else o['p'+res]++}}for(const b of k.slice(0,-25))if(b.d){delete b.d.log;delete b.d.coach}for(const b of k.slice(0,-12))delete b.rp;
+ let ok=ls.set('battles',k);if(!ok){for(const b of k.slice(0,-3)){delete b.rp;if(b.d){delete b.d.log;delete b.d.coach}}ok=ls.set('battles',k)} // little space left: the replays and logs go first
+ // The dropped battles move to the totals only once the shorter list is really saved, or a full device would count them again each time.
+ if(ok&&o)ls.set('battlesOld',o)}
 function myStats(){
  const s={played:0,wins:0,losses:0,draws:0,streak:0,best:0,fmt:{1:{w:0,l:0,d:0},2:{w:0,l:0,d:0},3:{w:0,l:0,d:0}},practice:{w:0,l:0,d:0},top:[]};
  const used=new Map();let run=0;
@@ -63,7 +69,7 @@ const liteSide=t=>t.map(m=>({p:SP[m.sp].pid,n:m.name}));
 // A friend is a player this device remembers. They show as available whenever they are nearby.
 function myFriends(){const l=ls.get('friends',[]);return Array.isArray(l)?l.filter(f=>f&&typeof f.id==='string'):[]}
 const isFriend=id=>myFriends().some(f=>f.id===id);
-function addFriend(p){if(!p?.peer||p.peer===PEER||isFriend(p.peer))return;ls.set('friends',[...myFriends(),{id:p.peer,nm:String(p.nm||p.name||'Trainer').slice(0,20),lead:+p.lead||0,sh:!!p.sh,at:Date.now()}]);refreshLists()}
+function addFriend(p){if(!p?.peer||p.peer===PEER||isFriend(p.peer))return;if(myFriends().length>=200){modal('<h3>Friends list is full</h3><p>You can keep 200 friends. Remove one to add another.</p><button id="mclose">OK</button>');return}ls.set('friends',[...myFriends(),{id:p.peer,nm:String(p.nm||p.name||'Trainer').slice(0,20),lead:+p.lead||0,sh:!!p.sh,at:Date.now()}]);refreshLists()}
 function removeFriend(id){ls.set('friends',myFriends().filter(f=>f.id!==id));refreshLists()}
 // Friends who are nearby keep their name and lead Pokémon up to date here.
 function touchFriends(){
@@ -125,50 +131,60 @@ function lanInfo(){
 // players is the room ''). The state goes out whenever it changes and every 1.5 s, to everyone on the network
 // and straight to each player already known. A player not heard from for 6.5 s has left.
 // Battles are built on the same rooms: each side's choices are part of its state.
-const PROTO='rift1',GONE_AFTER=6500;
+// Anyone on the Wi-Fi can send anything, so: a player is held to the address they were first heard from for as long as they are
+// there (another phone can't speak for them), there is a limit to how many players one address can be, and what arrives is checked.
+const PROTO='rift1',GONE_AFTER=6500,MAX_PEERS=64,MAX_HOST=12;
+// Names that would break reading a value (+x, String(x)) are left out, and nothing is nested deeper than the game ever sends.
+const netKey=(k,v)=>k==='toString'||k==='valueOf'||k==='toJSON'||k==='constructor'||k==='__proto__'?undefined:v;
+const netFlat=(v,n=18)=>!v||typeof v!=='object'||n>0&&Object.values(v).every(x=>netFlat(x,n-1));
+function netRead(text){if(typeof text!=='string'||text.length>65000)return null;try{const d=JSON.parse(text,netKey);return d&&typeof d==='object'&&netFlat(d)?d:null}catch{return null}}
 function lanRoom(){
  const link=nearbyLink(),rooms=new Map(),others=new Map(),waiting=new Map(),sigs=new Map();
- let dead=false,ver=0,seq=0,soonT=0,online=null,onConn=()=>{};
+ let dead=false,ver=0,seq=0,soonT=0,online=null,onConn=()=>{},ticked=Date.now();const boot=hex(4);
  const packet=(t,o)=>JSON.stringify({r:PROTO,t,id:PEER,...o});
  const setOnline=v=>{if(online!==v){online=v;onConn(v)}};
  function send(host,text){if(dead||!link)return;link.send(host,text).then(()=>{if(host==='*')setOnline(true)},()=>{if(host==='*')setOnline(false)})}
  function publish(){
   if(dead)return;ver=Math.max(Date.now(),ver+1);const r={};for(const [n,x] of rooms)r[n]=x.pres;
-  const m=packet('s',{v:ver,rooms:r});send('*',m);for(const o of others.values())send(o.host,m);emit();
+  const m=packet('s',{v:ver,b:boot,rooms:r});send('*',m);for(const o of others.values())send(o.host,m);emit();
  }
  function soon(){if(!soonT)soonT=setTimeout(()=>{soonT=0;publish()},25)}
  // Tell each room's listeners, only when something in it changed.
  function emit(){
   for(const [n,r] of rooms){
    const peers=[{peer:PEER,isMe:true,sameTab:true,presence:r.pres}];
-   for(const [id,o] of others){const p=o.rooms[n];if(p&&typeof p==='object'&&!Array.isArray(p))peers.push({peer:id,isMe:false,sameTab:false,presence:p})}
-   const sig=JSON.stringify(peers);if(sigs.get(n)===sig)continue;sigs.set(n,sig);r.peers=peers;for(const f of [...r.handlers])f({peers});
+   for(const [id,o] of others){const p=o.rooms[n];if(p&&typeof p==='object'&&!Array.isArray(p))peers.push({peer:id,isMe:false,sameTab:false,host:o.host,presence:p})}
+   const sig=JSON.stringify(peers);if(sigs.get(n)===sig)continue;sigs.set(n,sig);r.peers=peers;for(const f of [...r.handlers])try{f({peers})}catch(e){console.error('nearby',e)}
   }
  }
  async function answer(op,data){if(op==='profile')return publicMe();if(op==='watch'&&typeof watchAnswer==='function')return watchAnswer(data);throw Error('Unknown request.')}
  function receive(host,text){
-  if(dead||typeof text!=='string'||text.length>65000)return;let d;try{d=JSON.parse(text)}catch{return}
+  if(dead)return;const d=netRead(text);
   if(!d||d.r!==PROTO||typeof d.id!=='string'||!/^[0-9a-f]{16}$/.test(d.id)||d.id===PEER)return;
   if(d.t==='s'){
-   const o=others.get(d.id),v=+d.v||0;if(o){o.seen=Date.now();o.host=host;if(v<=o.v)return}
-   others.set(d.id,{host,v,seen:Date.now(),rooms:d.rooms&&typeof d.rooms==='object'?d.rooms:{}});
+   // b changes when their app restarts: its count of states starts again, whatever their clock says.
+   const o=others.get(d.id),v=+d.v||0,b=typeof d.b==='string'?d.b.slice(0,16):'';if(o){if(o.host!==host)return;o.seen=Date.now();if(b===o.b&&v<=o.v)return}
+   else if(others.size>=MAX_PEERS||[...others.values()].filter(x=>x.host===host).length>=MAX_HOST)return;
+   others.set(d.id,{host,v,b,seen:Date.now(),rooms:d.rooms&&typeof d.rooms==='object'?d.rooms:{}});
    if(!o)soon();emit();
-  }else if(d.t==='x'){if(others.delete(d.id))emit()}
+  }else if(others.get(d.id)?.host!==host)return;
+  else if(d.t==='x'){if(others.delete(d.id))emit()}
   else if(d.t==='q'&&d.to===PEER)answer(d.op,d.data).then(data=>send(host,packet('a',{to:d.id,q:d.q,data})),e=>send(host,packet('a',{to:d.id,q:d.q,error:String(e?.message||e)})));
-  else if(d.t==='a'&&d.to===PEER){const w=waiting.get(d.q);if(w){waiting.delete(d.q);clearInterval(w.timer);if(d.error)w.reject(new Error(d.error));else w.resolve(d.data)}}
+  else if(d.t==='a'&&d.to===PEER){const w=waiting.get(d.q);if(w&&w.peer===d.id){waiting.delete(d.q);clearInterval(w.timer);if(d.error)w.reject(new Error(d.error));else w.resolve(d.data)}}
  }
  // Ask one player something (their profile). Packets can get lost, so it asks again until it hears back.
  function ask(peer,op,data){
   return new Promise((resolve,reject)=>{
    if(!others.has(peer))return reject(new Error('That player is not nearby any more.'));
    const q=++seq,m=packet('q',{to:peer,q,op,data});let tries=0;
-   const w={resolve,reject,timer:setInterval(()=>{const o=others.get(peer);
+   const w={peer,resolve,reject,timer:setInterval(()=>{const o=others.get(peer);
     if(++tries>6||!o){clearInterval(w.timer);waiting.delete(q);reject(new Error('Could not reach that player. Check that you are both on the same Wi-Fi.'))}else send(o.host,m)},1000)};
    waiting.set(q,w);send(others.get(peer).host,m);
   });
  }
  const unlisten=link?link.listen(receive):()=>{};
- const tick=setInterval(()=>{let gone=false;for(const [id,o] of others)if(Date.now()-o.seen>GONE_AFTER){others.delete(id);gone=true}publish();if(gone)emit()},1500);
+ // A phone that slept heard nobody meanwhile: that time doesn't count against the others.
+ const tick=setInterval(()=>{const late=Date.now()-ticked-1500;ticked=Date.now();if(late>2500)for(const o of others.values())o.seen+=late;let gone=false;for(const [id,o] of others)if(Date.now()-o.seen>GONE_AFTER){others.delete(id);gone=true}publish();if(gone)emit()},1500);
  function mk(name){
   if(rooms.has(name))return rooms.get(name).api;
   const r={pres:{},peers:[],handlers:new Set()};rooms.set(name,r);soon();
@@ -205,22 +221,21 @@ function feedback(msg){const el=$('#friendMessage')||$('#accountMessage');if(el)
 // ---------- players nearby ----------
 function onlineNow(){
  const list=[];
- for(const p of NET.peers){const pr=p.presence||{};if(typeof pr.nm!=='string'||!pr.nm)continue;
-  list.push({peer:p.peer,me:!!p.isMe,nm:pr.nm.slice(0,20),st:pr.st==='battle'?'battle':'idle',lead:+pr.lead||0,sh:pr.sh===1,w:Math.max(0,+pr.w|0),l:Math.max(0,+pr.l|0),old:pr.bv!==BATTLE_VERSION,tt:titleOf(pr.tt),inv:pr.inv,dec:pr.dec})}
+ for(const p of NET.peers)try{const pr=p.presence||{};if(typeof pr.nm!=='string'||!pr.nm)continue;
+  list.push({peer:p.peer,me:!!p.isMe,nm:pr.nm.slice(0,20),st:pr.st==='battle'?'battle':'idle',lead:+pr.lead||0,sh:pr.sh===1,w:Math.max(0,+pr.w|0),l:Math.max(0,+pr.l|0),old:pr.bv!==BATTLE_VERSION,tt:titleOf(pr.tt),inv:pr.inv,dec:pr.dec})}catch{}
  return list;
 }
 const shownName=p=>p.nm;
 function onLobby(){
- const list=onlineNow();NET.players=list;NET.declined??=new Set();touchFriends();
- NET.incoming=list.filter(p=>!p.me&&p.inv&&typeof p.inv==='object'&&p.inv.to===PEER&&typeof p.inv.rm==='string'&&Date.now()-(+p.inv.at||0)<5*60e3&&!NET.declined.has(p.inv.rm)&&!(NET.game&&NET.game.code===p.inv.rm.slice(0,12)))
-  .map(p=>({peer:p.peer,nm:p.nm,rm:p.inv.rm.slice(0,12),bn:Array.isArray(p.inv.bn)?p.inv.bn.filter(k=>SP_KEYS.includes(k)):[],dr:p.inv.dr===1,f:clamp(+p.inv.f|0,0,3),z:clamp(+p.inv.z|0,0,6),lv:clamp(+p.inv.lv|0,0,100),sd:p.inv.sd===1}));
- // A challenge the other player declined, or one to a player who left.
+ const list=onlineNow();NET.players=list;NET.declined??=new Set();touchFriends();endedSettle();
+ // How long a challenge has been there goes by this device's clock: the other one's may be minutes off.
+ const seen=NET.invSeen??=new Map(),fresh=rm=>{if(!seen.has(rm)){if(seen.size>200)seen.clear();seen.set(rm,Date.now())}return Date.now()-seen.get(rm)<5*60e3};
+ NET.incoming=list.filter(p=>!p.me&&p.inv&&typeof p.inv==='object'&&p.inv.to===PEER&&typeof p.inv.rm==='string'&&fresh(p.inv.rm)&&!NET.declined.has(p.inv.rm)&&!(NET.game&&NET.game.code===p.inv.rm.slice(0,12)))
+  .map(p=>({peer:p.peer,nm:p.nm,rm:p.inv.rm.slice(0,12),bn:Array.isArray(p.inv.bn)?SP_KEYS.filter(k=>p.inv.bn.includes(k)):[],dr:p.inv.dr===1,f:clamp(+p.inv.f|0,0,3),z:clamp(+p.inv.z|0,0,6),lv:clamp(+p.inv.lv|0,0,100),sd:p.inv.sd===1}));
+ // A challenge the other player declined. (One to a player who left: inviteTick.)
  const no=NET.inv&&list.find(p=>p.peer===NET.inv.to&&p.dec?.rm===NET.inv.rm);
  if(no&&NET.game&&!NET.game.started){const who=NET.inv.nm;leaveGame();modal(`<h3>Challenge declined</h3><p>${esc(who)} can’t battle right now. Try again later or challenge someone else.</p><button id="mclose">OK</button>`)}
- else if(NET.inv&&NET.game&&!NET.game.started&&!list.some(p=>p.peer===NET.inv.to)&&!NET.inv.check){
-  const inv=NET.inv;inv.check=setTimeout(()=>{inv.check=null;
-   if(NET.inv!==inv||!NET.game||NET.game.started||(NET.players||[]).some(p=>p.peer===inv.to))return;
-   leaveGame();modal(`<h3>${esc(inv.nm)} left</h3><p>They are not on this Wi-Fi any more, so the challenge was cancelled.</p><button id="mclose">OK</button>`)},4000)}
+
  const o=$('#modalc [data-toast]'),ot=o?.dataset?.toast;if(ot&&!NET.incoming.some(x=>x.rm===ot))closeModal();
  friendsPing();
  if(typeof cupLobby==='function')cupLobby();
@@ -228,6 +243,11 @@ function onLobby(){
  if(view==='profile'&&NET.viewing?.data){const sig=NET.incoming.map(x=>x.rm).join();if(sig!==NET.inSig){NET.inSig=sig;if(!$('#modal')?.classList.contains('on'))render()}}
  if(view==='more'&&MORE.page==='daily'){const sig=JSON.stringify((NET.peers||[]).map(p=>[p.peer,p.presence?.dl]));if(sig!==NET.dlSig){NET.dlSig=sig;if(!$('#modal')?.classList.contains('on'))render()}}
 }
+// Your challenge ends when the other player has been away for 30 seconds. Only time with this app open and on the Wi-Fi counts, so
+// looking at another app for a moment, or a dimmed screen on either phone, doesn't cancel it.
+function inviteTick(dt){const inv=NET.inv;if(!inv||!NET.game||NET.game.started)return;if((NET.players||[]).some(p=>p.peer===inv.to)){inv.gone=0;return}
+ if(document.hidden||NET.status==='off')return;inv.gone=(inv.gone||0)+dt;if(inv.gone<30)return;
+ leaveGame();modal(`<h3>${esc(inv.nm)} left</h3><p>They are not on this Wi-Fi any more, so the challenge was cancelled.</p><button id="mclose">OK</button>`)}
 // A dot on the Friends tab while a challenge waits (yours or someone else's), so a missed popup isn't lost.
 function friendsPing(){const on=!!(NET.incoming?.length||NET.inv);document.querySelectorAll('[data-go="online"]').forEach(b=>b.classList.toggle('ping',on))}
 // The rules of a challenge, as chips: format, size, level, and what the challenger's rules switch off.
@@ -238,7 +258,7 @@ function liteTeam(){return team.slice(0,6).map(b=>({p:SP[b.sp].pid,n:b.nick,ab:b
 function lobbyPresence(){
  if(!NET.room)return;
  const inv=NET.inv?{to:NET.inv.to,rm:NET.inv.rm,at:NET.inv.at,bn:NET.inv.bn||cfg.ban,f:NET.inv.f,z:NET.inv.z,lv:NET.inv.lv,...(NET.inv.dr?{dr:1}:{}),...(NET.inv.sd?{sd:1}:{})}:null,st=myStats(),cp=typeof cupPresence==='function'?cupPresence():{};
- NET.room.presence({nm:myName(),st:B?.live||NET.game&&!NET.inv?'battle':'idle',inv,dec:NET.dec||null,lead:myLead(),sh:myLeadShiny()?1:0,w:st.wins,l:st.losses,dl:typeof dailyMine==='function'?dailyMine():null,tr:typeof myTrophies==='function'?myTrophies().length:0,bv:BATTLE_VERSION,tt:myTitle()||null,en:endedMine().length?endedMine():null,...cp}).catch(()=>{});
+ NET.room.presence({nm:myName(),st:B?.live||NET.game&&!NET.inv?'battle':'idle',inv,dec:NET.dec||null,lead:myLead(),sh:myLeadShiny()?1:0,w:st.wins,l:st.losses,dl:typeof dailyMine==='function'?dailyMine():null,tr:typeof myTrophies==='function'?myTrophies().length:0,bv:BATTLE_VERSION,tt:myTitle()||null,en:endedMine().length?endedMine().map(x=>x.slice(0,4)):null,...cp}).catch(()=>{});
 }
 function toast(){const n=NET.incoming[0];if(!n||NET.toasted===n.rm)return;NET.toasted=n.rm;
  // The challenger's rules count: say which groups are switched off and who on your team sits out.
@@ -573,7 +593,7 @@ function editProfile(){
 // Each device keeps its own record of the battles it played: the result, how each Pokémon did, the highlights,
 // the ratings and, for the latest battles, the turn-by-turn log and the coach's advice (see battleSheet).
 function reportOnline(G,S){
- if(!G?.rec||G.reported||S.phase!=='over')return;G.reported=true;const me=G.host?0:1;endedAdd(G,S.winner);
+ if(!G?.rec||G.reported||S.phase!=='over')return;G.reported=true;const me=G.host?0:1;endedAdd(G,S.winner,G.claimed?'c':S.forfeit===me&&!S.timedOut?'f':'',me);
  const r=G.rec;saveBattle(S,me,{id:r.nonce,at:Date.now(),kind:'online',fmt:S.n,turns:Math.max(0,S.turn-1),result:S.winner===-1?'draw':S.winner===me?'win':'loss',
   opp:String(r.names[1-me]||'Trainer').slice(0,24),oppId:G.peer,...(G.draft||G.cup?{md:G.cup?(G.draft?'Rift Cup · Draft':'Rift Cup'):'Draft · nearby'}:{}),rp:{v:r.v,seed:r.seed,cfg:cleanCfg(r.cfg),teams:r.teams,names:r.names,kits:r.kits,acts:r.log,me,...(S.forfeit!=null?{ff:S.forfeit}:{})}});
  if(typeof ghostLearn==='function')try{ghostLearn(G.peer,r.names[1-me],S,1-me,G.draft?null:r.teams[1-me])}catch(e){console.error('ghost',e)}
@@ -587,7 +607,7 @@ function recordPractice(S){
   opp:String(S.sides[1].name||'Rival').slice(0,24),...(B.mode?.label?{md:String(B.mode.label).slice(0,24)}:{}),...(B.rec?{rp:B.rec}:{})});
  lobbyPresence();
 }
-function battleDone(){if(!B||B.S.phase!=='over')return;setTimeout(()=>{lobbyPresence();if(NET.incoming?.length&&!B?.live)toast()},1200);if(B.online)reportOnline(NET.game,B.S);else recordPractice(B.S);if(B.mode?.end&&!B.mode.ended){B.mode.ended=true;try{B.mode.end(B.S)}catch(e){console.error('mode end',e)}}
+function battleDone(){if(!B||B.S.phase!=='over')return;setTimeout(()=>{lobbyPresence();if(NET.incoming?.length&&!B?.live)toast()},1200);if(B.online)reportOnline(NET.game,B.S);else{soloDrop();recordPractice(B.S)}if(B.mode?.end&&!B.mode.ended){B.mode.ended=true;try{B.mode.end(B.S)}catch(e){console.error('mode end',e)}}
  if(!B.badged){B.badged=true;bdgBattle(B.S,B.me,!!B.mode?.practice||!!B.replay)}}
 const r1=v=>Math.round(v*10)/10;
 function saveBattle(S,me,x){
@@ -623,7 +643,7 @@ function cleanCfg(c){const o={...DEF_CFG};o.lvl=clamp(+c.lvl|0,1,100);o.size=cla
  o.pool=Array.isArray(c.pool)?c.pool.map(x=>+x|0).filter(x=>FIELDS[x]):o.pool;o.clearHz=!!c.clearHz;o.keepScreens=!!c.keepScreens;o.swRule=['both','none'].includes(c.swRule)?c.swRule:'none';o.swCD=clamp(+c.swCD|0,0,10);o.crit=!!c.crit;o.rolls=!!c.rolls;o.fmt=clamp(+c.fmt|0||1,1,3);o.bag=[0,4,6,8].includes(+c.bag)?+c.bag:DEF_CFG.bag;o.kit=cleanBag(c.kit||BAG_KIT,8);o.ban=Array.isArray(c.ban)?[...new Set(c.ban.filter(k=>SP_KEYS.includes(k)))]:[];
  o.surge=!!c.surge;o.clock=!!c.clock;o.std=!!c.std;o.tod=['night','dawn','day','dusk'].includes(c.tod)?c.tod:'';o.season=['winter','spring','summer','autumn'].includes(c.season)?c.season:'';
  o.narr=cfg.narr;o.speed=cfg.speed;o.reveal=false;o.leadFirst=false;return o}
-async function joinGame(code,host,o={}){if(!host&&!B?.live&&savedBattle(true)?.code===code)return rejoinBattle();if(B?.live){modal('<h3>Battle in progress</h3><p>Resume your battle from Home and finish it before joining a room.</p><button id="mclose">OK</button>');return}if(!NET.room||NET.status==='off')return;try{if(NET.game)await leaveGame();const g=await NET.room.join('ca6-'+code.toLowerCase());
+async function joinGame(code,host,o={}){if(!B?.live&&savedBattle(true)?.code===code)return rejoinBattle();if(B?.live){modal('<h3>Battle in progress</h3><p>Resume your battle from Home and finish it before joining a room.</p><button id="mclose">OK</button>');return}if(!NET.room||NET.status==='off')return;try{if(NET.game)await leaveGame();const g=await NET.room.join('ca6-'+code.toLowerCase());
  NET.game={code,host,g,acts:{},seed:host?(Math.random()*2**31|0):null,started:false,draft:!!o.draft,cup:o.cup||null};const tm=packTeam();
  await g.presence({dexVersion:BATTLE_VERSION,dalt:1,nm:myName(),host,seed:NET.game.seed,cfg:host?(o.cfg||packCfg()):null,...(o.draft?host?{dfo:o.ban||cfg.ban}:{}:{team:tm}),kit:cleanBag(cfg.kit||BAG_KIT,8),acts:{}});
  g.onPeers(c=>gamePeers(c.peers));if(view==='online'){$('#gstat').innerHTML=gameStatus();const x=$('#gcancel');if(x)x.onclick=leaveGame;const y=$('#gdraft');if(y)y.onclick=()=>openMode('draft')}}catch(e){modal(`<h3>Couldn't open that room</h3><p>${esc(e&&e.message||'Try again in a moment.')}</p><button id="mclose">OK</button>`)}}
@@ -632,7 +652,7 @@ function gamePeers(peers){const G=NET.game;if(!G)return;const other=peers.find(p
  if(!G.started){
   // Someone else is already playing in this room, or the player was here before and has no saved battle.
   const me=peers.find(p=>p.isMe)?.peer;
-  if(peers.some(p=>!p.isMe&&p.presence&&(p.presence.vs?p.presence.vs!==me:Object.keys(p.presence.acts||{}).some(d=>+d>0)))){
+  if(peers.some(p=>!p.isMe&&p.presence&&(p.presence.vs&&p.presence.vs!==me||Object.keys(p.presence.acts||{}).some(d=>+d>0)))){
    leaveGame();modal('<h3>This battle has already started</h3><p>Challenge them again to start a new battle.</p><button id="mclose">OK</button>');return}
   G.lastPeers=peers;
   if(!G.host){const hp=peers.find(p=>!p.isMe&&p.presence?.host)?.presence;if(hp&&typeof hp==='object'){const d='dfo' in hp;if(d!==G.draft){G.draft=d;mine&&G.g.presence(d?{team:null}:{team:packTeam()}).catch(()=>{})}}}
@@ -652,16 +672,19 @@ function gamePeers(peers){const G=NET.game;if(!G)return;const other=peers.find(p
   G.started=true;G.peer=other.peer;if(G.draft&&DRAFTM.st?.code===G.code)DRAFTM.st=null;const myT=mine?.presence.team||packTeam(),opT=op.team.slice(0,6);if(B?.live&&!B.online){forfeit(B.me);battleDone()}
   const names=G.host?[myName(),String(op.nm||'Rival').slice(0,20)]:[String(op.nm||'Rival').slice(0,20),myName()];
   const myK=mine?.presence.kit||cfg.kit||BAG_KIT,opK=op.kit||BAG_KIT;
-  G.rec={v:BATTLE_VERSION,url:'lan',nonce:hex(8),user:'',code:G.code,host:G.host,peer:G.peer,seed:+hostP.seed|0,cfg:hostP.cfg,names,
+  G.rec={v:BATTLE_VERSION,url:'lan',nonce:hex(8),user:'',code:G.code,host:G.host,peer:G.peer,ph:other.host||'',seed:+hostP.seed|0,cfg:hostP.cfg,names,
    teams:G.host?[myT,opT]:[opT,myT],kits:G.host?[myK,opK]:[opK,myK],log:[],acts:{},cup:G.cup||null,draft:!!G.draft};
   G.g.presence({vs:G.peer}).catch(()=>{});
   openBattle(G);versus();keepBattle(G);NET.inv=null;lobbyPresence();feed(`Battle! ${names[0]} versus ${names[1]}.`,'t');controls()}
  if(!B||!B.online)return;const op=peers.find(p=>p.peer===G.peer);
  if(!op){if(B.live&&!B.gone){B.gone=true;feed('Your opponent lost connection. The battle carries on if they come back.','x')}netNote();return}
  if(B.gone){B.gone=false;if(B.live)feed('Your opponent is back.','x')}netNote();
+ // An edit to their team just before the battle can arrive after this side has started: the team their game started with counts.
+ if(!G.draft&&B.live&&!B.busy&&!G.rec.log.length&&op.presence.vs===PEER){const t=op.presence.team,i=1-B.me;
+  if(Array.isArray(t)&&t.length===6&&t.every(b=>b&&Number.isInteger(b.sp)&&SP[b.sp])&&JSON.stringify(t)!==JSON.stringify(G.rec.teams[i])){G.rec.teams[i]=t;openBattle(G);keepBattle(G);B.sent=G.acts[B.S.d]!=null;controls()}}
  if(op.presence.ff&&B.live){forfeit(1-B.me);B.live=false;dropBattle(G);return}
  // They waited too long for this player and took the win.
- if(op.presence.won&&B.live){lateEnd(G,1-B.me);return}
+ if(op.presence.won&&B.live&&sameHost(G,op)){lateEnd(G,1-B.me);return}
  tryAdvance(op.presence.acts||{})}
 async function tryAdvance(oacts){const G=NET.game;if(!B||!B.online||B.busy||!G)return;const S=B.S;if(S.phase==='over'){B.live=false;return}
  const me=B.me;if(!S.need[me]&&G.acts[S.d]==null)B.net.send(S.d,{k:'pass'});
@@ -723,9 +746,11 @@ function netNote(){const el=$('#netNote');if(!el)return;let t='';const clk=s=>`<
 // so a phone that slept doesn't jump ahead.
 const CLK={id:'',gone:0,idle:0,me:0,t:0},GONE_CLAIM=60,turnTime=()=>90+30*((B?.S?.n||1)-1);
 const endKey=G=>G.code+':'+(G.rec.seed|0);
+// "You lost" is only believed from the address the battle was played with (phones; a browser's changes when it reconnects).
+const sameHost=(G,p)=>{const ip=h=>/^\d+(\.\d+){3}$/.test(h||'');return!ip(G.rec.ph)||!ip(p.host)||G.rec.ph===p.host};
 // Seconds until the win can be claimed; 0: now; -1: nothing to claim.
 function claimIn(){if(!B?.online||!B.live||!NET.game?.started)return -1;if(B.gone)return Math.max(0,GONE_CLAIM-CLK.gone);return CLK.idle>=30?Math.max(0,turnTime()-CLK.idle):-1}
-function turnTick(){const now=Date.now(),dt=clamp((now-CLK.t)/1000,0,2),G=NET.game;CLK.t=now;
+function turnTick(){const now=Date.now(),dt=clamp((now-CLK.t)/1000,0,2),G=NET.game;CLK.t=now;inviteTick(dt);
  if(!B?.online||!B.live||!G?.started||!G.rec||B.S.phase==='over'){CLK.id='';CLK.gone=CLK.idle=CLK.me=0;return}
  const S=B.S,id=endKey(G)+':'+S.d;if(CLK.id!==id){CLK.id=id;CLK.idle=CLK.me=0;if(!B.gone)CLK.gone=0}
  if(NET.status!=='off'){const op=G.g.peers().find(p=>p.peer===G.peer);
@@ -735,16 +760,23 @@ function turnTick(){const now=Date.now(),dt=clamp((now-CLK.t)/1000,0,2),G=NET.ga
 function claimAsk(){const nm=B?.S?.sides[1-B.me]?.name||'Your opponent';if(claimIn()!==0)return;
  askYesNo('Claim the win?',`${nm} ${B.gone?'has been away for a while':'has not chosen a move in time'}. The battle ends and counts as your win. You can also keep waiting.`,'Claim win').then(y=>{if(!y)return;
   if(claimIn()!==0){modal(`<h3>${esc(nm)} is back</h3><p>The battle carries on.</p><button id="mclose">OK</button>`);return}claimWin()})}
-function claimWin(){const G=NET.game;if(claimIn()!==0||!G?.rec)return false;dropBattle(G);G.g.presence({won:1}).catch(()=>{});endBattleAs(B.me);return true}
+function claimWin(){const G=NET.game;if(claimIn()!==0||!G?.rec)return false;dropBattle(G);G.claimed=true;G.g.presence({won:1}).catch(()=>{});endBattleAs(B.me);return true}
 // The battle ends without being played out: the loser's side is marked as having left.
-function endBattleAs(w){const S=B.S;S.timedOut=true;forfeit(1-w)}
+function endBattleAs(w){const S=B.S;S.timedOut=true;if(w>=0)return forfeit(1-w);B.live=false;S.phase='over';S.winner=-1;S.need=[false,false];S.wait=null;feed('The battle ended in a draw.','t');battleDone();syncView();drawAll();controls()}
 // The other player's app says the battle is over (they claimed it, or finished it while this one was away).
 function lateEnd(G,w){if(!B?.live)return;dropBattle(G);const won=w===B.me;
- endBattleAs(w);modal(won?'<h3>You won this battle</h3><p>It ended while you were away.</p><button id="mclose">OK</button>':'<h3>This battle is over</h3><p>You were away or took too long to choose, so it counts as a win for the other player.</p><button id="mclose">OK</button>')}
+ endBattleAs(w);modal(w<0?'<h3>It was a draw</h3><p>The battle ended while you were away.</p><button id="mclose">OK</button>':won?'<h3>You won this battle</h3><p>It ended while you were away.</p><button id="mclose">OK</button>':'<h3>This battle is over</h3><p>You were away or took too long to choose, so it counts as a win for the other player.</p><button id="mclose">OK</button>')}
 // How this device's last online battles ended, shared with players nearby for 3 hours: a player who comes back to a battle
 // the other one has finished learns the result instead of waiting for nobody.
 function endedMine(){const l=ls.get('ended',[]);return Array.isArray(l)?l.filter(x=>Array.isArray(x)&&Date.now()-x[2]<KEEP_FOR).slice(-4):[]}
-function endedAdd(G,w){ls.set('ended',[...endedMine().filter(x=>x[0]!==endKey(G)),[endKey(G),w,Date.now()]].slice(-4))}
-function endedSeen(G){const l=(NET.peers||[]).find(p=>p.peer===G.peer)?.presence?.en,x=Array.isArray(l)&&l.find(e=>Array.isArray(e)&&e[0]===endKey(G));if(!x||(x[1]!==0&&x[1]!==1))return false;lateEnd(G,x[1]);return true}
+// how: 'c' this player claimed the win, 'f' they forfeited, '' the battle was played out (or the other one ended it).
+function endedAdd(G,w,how,me){ls.set('ended',[...endedMine().filter(x=>x[0]!==endKey(G)),[endKey(G),w,Date.now(),how,{peer:G.peer,id:G.rec.nonce,me}]].slice(-4))}
+const endedOf=(p,key)=>{const l=p?.presence?.en,x=Array.isArray(l)&&l.find(e=>Array.isArray(e)&&e[0]===key);return x&&[-1,0,1].includes(x[1])?x:null};
+function endedSeen(G){const p=(NET.peers||[]).find(p=>p.peer===G.peer),x=endedOf(p,endKey(G));if(!x||!sameHost(G,p))return false;lateEnd(G,x[1]);return true}
+// Two phones that lost each other may both have claimed the win, and two players may forfeit in the same moment. When they meet
+// again and their results differ, the one that was played out counts for both; two claims, or two forfeits, make a draw.
+function endedSettle(){const l=endedMine();let ch=false;for(const x of l){if(!x[3]||!x[4])continue;const y=endedOf((NET.peers||[]).find(p=>p.peer===x[4].peer),x[0]);if(!y||y[1]===x[1])continue;
+  const w=y[3]?-1:y[1],all=myBattles(),b=all.find(b=>b.id===x[4].id);x[1]=w;x[3]='';ch=true;if(b){b.result=w<0?'draw':w===x[4].me?'win':'loss';ls.set('battles',all)}}
+ if(ch){ls.set('ended',l);setTimeout(lobbyPresence)}}
 // Online input is cleaned by the engine into a legal action for every slot.
 function validAct(S,s,a){if(!S.need[s])return{k:'pass'};const c=cleanSide(S,s,a);return S.n===1?c[0]:{k:'multi',a:c}}

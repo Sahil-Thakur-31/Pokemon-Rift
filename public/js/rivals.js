@@ -67,10 +67,11 @@ function rivalLead(acts){const a=acts?.[0]?.[0];const l=!a?[]:a.k==='multi'?a.a:
 // A battle with a rival, on the Rivals page or in a Rift Run: wins, losses and the leads you used.
 function rvRecord(id,S){const all=rvMem(),x=rvOne(id),res=S.winner===-1?'d':S.winner===0?'w':'l';x[res]++;x.n++;
  const to=rivalLead(B?.rec?.acts);if(to!=null){const p=SP[S.sides[0].team[to]?.sp]?.pid;if(p)x.leads[p]=(x.leads[p]||0)+1}all[id]=x;ls.set('rivalMem',all)}
-function startRival(id,ok){const r=rivalById(id);if(!r)return;if(B?.live)return leaveLive(B.mode?.k==='rival'&&B.mode.id===id,()=>startRival(id,ok));if(!ok&&cfg.ban.length)return rulesCheck(()=>startRival(id,1));const mine=battleTeam(),m=rvOne(r.id),lead=rvFavLead(m);
- const foe=rvOrder(rivalTeam(r),lead).slice(0,Math.max(cfg.size,1)),pid=SP[foe[0].sp].pid;let said=-1;
+// sv: a saved battle to carry on with (resume.js).
+function startRival(id,ok,sv){const r=rivalById(id);if(!r)return;if(B?.live)return leaveLive(B.mode?.k==='rival'&&B.mode.id===id,()=>startRival(id,ok));if(!ok&&cfg.ban.length)return rulesCheck(()=>startRival(id,1));const mine=battleTeam(),m=rvOne(r.id),lead=rvFavLead(m);
+ const foe=sv?sv.rec.teams[1].map(sanitizeBuild):rvOrder(rivalTeam(r),lead).slice(0,Math.max(cfg.size,1)),pid=SP[foe[0].sp].pid;let said=-1;
  const say=t=>rivalSay(r.n,t,pid,r.c);
- startBattle({mine,foe,name:r.n,style:{k:r.k},intro:`${r.n} the ${r.t} wants to battle!`,mode:{k:'rival',id:r.id,label:r.n+' · '+r.t,againLabel:'Rematch',sub:`${r.ic} ${r.plan} · ${RV_STYLE[r.k]}`,
+ startBattle({mine,foe,name:r.n,style:{k:r.k},...sv,intro:`${r.n} the ${r.t} wants to battle!`,mode:{k:'rival',id:r.id,label:r.n+' · '+r.t,againLabel:'Rematch',sub:`${r.ic} ${r.plan} · ${RV_STYLE[r.k]}`,
   start:()=>setTimeout(()=>say(rvIntro(r)),900),
   faint:mine=>{if(!B||B.S.phase==='over'||said===B.S.turn||Math.random()<.45)return;said=B.S.turn;setTimeout(()=>say(rvPick(mine?r.ko:r.lost)),500)},
   end:S=>rvRecord(r.id,S),
@@ -96,10 +97,10 @@ function ghostStyle(g){const t=Math.max(1,g.turns),sw=g.sw/t,low=g.lowT>=2?g.low
 function ghostTraits(g){const t=Math.max(1,g.turns),sw=g.sw/t,lead=Object.entries(g.leads).sort((a,b)=>b[1]-a[1])[0],L=lead&&dexIndex.has(+lead[0])?SP[dexIndex.get(+lead[0])].n:null,
  low=g.lowT>=2?g.lowSw/g.lowT:null,top=Object.entries(g.moves).sort((a,b)=>b[1]-a[1])[0];
  return [L&&`Leads with ${L}`,sw>.25?'Switches a lot':sw<.08?'Rarely switches':'Switches sometimes',low!=null&&(low>.5?'Retreats when hurt':low<.15?'Fights to the end':null),top&&mvByKey(top[0])&&`Loves ${mvByKey(top[0]).n}`].filter(Boolean)}
-function startGhost(peer,ok){const g=ghMap()[peer];if(!g?.team?.length)return;if(B?.live)return leaveLive(B.mode?.k==='ghost'&&B.mode.id===peer,()=>startGhost(peer,ok));if(!ok&&cfg.ban.length)return rulesCheck(()=>startGhost(peer,1));let team=g.team.map(sanitizeBuild);
+function startGhost(peer,ok,sv){const g=ghMap()[peer];if(!g?.team?.length)return;if(B?.live)return leaveLive(B.mode?.k==='ghost'&&B.mode.id===peer,()=>startGhost(peer,ok));if(!ok&&cfg.ban.length)return rulesCheck(()=>startGhost(peer,1));let team=g.team.map(sanitizeBuild);
  const lead=Object.entries(g.leads).sort((a,b)=>b[1]-a[1])[0];if(lead){const i=team.findIndex(b=>SP[b.sp].pid===+lead[0]);if(i>0)team=[team[i],...team.filter((_,j)=>j!==i)]}
  const name=g.nm+'’s ghost',pid=SP[team[0].sp].pid,say=t=>rivalSay(name,t,pid,'#b9a6ff'),tr=ghostTraits(g);
- startBattle({foe:team.slice(0,Math.max(cfg.size,1)),name,style:ghostStyle(g),intro:`👻 A ghost of ${g.nm} appears! It learned from ${g.n} battle${g.n===1?'':'s'} with you.`,
+ startBattle({foe:team.slice(0,Math.max(cfg.size,1)),name,style:sv?sv.rec.style:ghostStyle(g),...sv,intro:`👻 A ghost of ${g.nm} appears! It learned from ${g.n} battle${g.n===1?'':'s'} with you.`,
   mode:{k:'ghost',id:peer,label:'Ghost · '+g.nm,againLabel:'Rematch',sub:tr.length?'👻 '+tr.slice(0,3).join(' · '):'',start:()=>setTimeout(()=>say(tr.length?tr.slice(0,2).join(' · ')+'. Just like the real me.':'Let’s see if you can beat me twice.'),900),again:()=>startGhost(peer)}})}
 
 // ---------- the Rivals page (More → Rivals) ----------
@@ -108,12 +109,12 @@ function rivalsV(){const ghosts=Object.entries(ghMap()).filter(([,g])=>g.team?.l
   <div class="rvTop"><span class="rvAva">${sprite({sp:foe[0].sp},true)}</span><div class="rvWho"><b>${esc(r.n)}</b><small>${esc(r.t)}</small><span class="rvPlan">${r.ic} ${esc(r.plan)}</span></div>
   <button type="button" class="pri rvGo" data-rival="${r.id}" aria-label="Battle ${esc(r.n)}">${icon('swords')}</button></div>
   <p class="rvStyle">${esc(RV_STYLE[r.k])}</p>
-  <div class="rvTeam">${foe.map(b=>`<span data-info="${infoB(b)}">${sprite(b,true)}</span>`).join('')}</div>
+  <div class="rvTeam">${foe.map(b=>`<span data-info="${infoB(b)}"${tapInfo(b.nick)}>${sprite(b,true)}</span>`).join('')}</div>
   <div class="rvFoot"><span class="rvRec">${m.n?`<b>${m.w}–${m.l}</b>${m.d?` · ${m.d} draw${m.d===1?'':'s'}`:''}`:'Not met yet'}</span>${lead?`<span class="rvKnows">${icon('eye')}Knows you lead ${esc(lead.n)}</span>`:''}</div></article>`};
  const ghost=([peer,g])=>{const tr=ghostTraits(g),team=g.team.map(sanitizeBuild);return `<article class="rvCard ghost">
   <div class="rvTop"><span class="rvAva">${sprite(team[0],true)}</span><div class="rvWho"><b>👻 ${esc(g.nm)}</b><small>Learned from ${g.n} battle${g.n===1?'':'s'}</small></div>
   <button type="button" class="pri rvGo" data-ghost="${esc(peer)}" aria-label="Battle ${esc(g.nm)}’s ghost">${icon('swords')}</button></div>
-  <div class="rvTeam">${team.map(b=>`<span data-info="${infoB(b)}">${sprite(b,true)}</span>`).join('')}</div>
+  <div class="rvTeam">${team.map(b=>`<span data-info="${infoB(b)}"${tapInfo(b.nick)}>${sprite(b,true)}</span>`).join('')}</div>
   ${tr.length?`<div class="rvTraits">${tr.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}</article>`};
  return `<div class="morePage rvPage"><div class="tgHead"><div>${modeBack()}<h2>Rivals</h2></div></div>
  <div class="rvGrid">${RIVALS.map(card).join('')}</div>

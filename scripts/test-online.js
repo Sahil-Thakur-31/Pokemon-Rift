@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const read=name=>fs.readFileSync(path.join(__dirname,'..','public',name),'utf8');
 const source=read('pokemon.js')+'\n{\n'+[...read('index.html').matchAll(/<script src="(js\/[^"]+)"><\/script>/g)].map(m=>read(m[1])).join('\n')
- +`\nreturn {challenge,acceptChallenge,declineChallenge,openProfile,view:()=>view,NET,PEER,BATTLE_VERSION,CLK,claimIn,claimWin,turnTick,myBattles,myStats,myFriends,addFriend,removeFriend,saveLocal,lobbyPresence,snapshot,BAG,BAG_KIT,cleanBag,aiChoose,savedBattle,rejoinBattle,joinGame,leaveGame,submit,forfeit,state:()=>B,setCfg:o=>Object.assign(cfg,o),team:()=>team,setTeam:list=>{team=list.map(([id,...keys])=>{const b=build(dexIndex.get(id));b.mv=keys.map(k=>MV.find(m=>m.key===k).id);for(const x of b.mv)if(!SP[b.sp].learn.includes(x))throw Error(b.name+' cannot learn '+MV[x].n);return b})},html:q=>document.querySelector(q).innerHTML,hidden:q=>document.querySelector(q).hidden};}`;
+ +`\nreturn {ls,CUP,endedSettle,cupCreate,cupJoin,cupStart,cupPlay,cupMine,cupMatch,cupsNearby,inviteTick,replayOpen,rpTakeOver,challenge,acceptChallenge,declineChallenge,openProfile,view:()=>view,NET,PEER,BATTLE_VERSION,CLK,claimIn,claimWin,turnTick,myBattles,myStats,myFriends,addFriend,removeFriend,saveLocal,lobbyPresence,snapshot,BAG,BAG_KIT,cleanBag,aiChoose,savedBattle,rejoinBattle,joinGame,leaveGame,submit,forfeit,state:()=>B,setCfg:o=>Object.assign(cfg,o),team:()=>team,setTeam:list=>{team=list.map(([id,...keys])=>{const b=build(dexIndex.get(id));b.mv=keys.map(k=>MV.find(m=>m.key===k).id);for(const x of b.mv)if(!SP[b.sp].learn.includes(x))throw Error(b.name+' cannot learn '+MV[x].n);return b})},html:q=>document.querySelector(q).innerHTML,hidden:q=>document.querySelector(q).hidden};}`;
 // The pretend Wi-Fi: every running game has an address; packets arrive a moment later, and a share of them can get lost.
 const wifi={hosts:new Map(),loss:0,sent:0};
 function nearby(host){
@@ -37,7 +37,7 @@ function launch(storage){
   const t=setTimeout(()=>{if(!dead)f(...a)},ms>=10000?ms:0);timers.push(t);return t};
  game=new Function('document','localStorage','sessionStorage','window','location','navigator','setTimeout','setInterval','addEventListener','confirm',source)
   (document,storage,store(),window,{protocol:'http:',hostname:'localhost',origin:'http://localhost'},{},later,(f,ms)=>{if(ms===4000)saves.push(f);const t=setInterval(()=>{if(!dead)f()},ms);timers.push(t);return t},window.addEventListener,()=>true);
- Object.assign(app,{...game,host:storage.host,
+ Object.assign(app,{...game,host:storage.host,link:link.me,
   // Wi-Fi drops out for a moment.
   drop(ms=2500){link.me.up=false;setTimeout(()=>{link.me.up=true},ms)},
   kill(){dead=true;running.delete(app);if(wifi.hosts.get(storage.host)===link.me)wifi.hosts.delete(storage.host);timers.forEach(t=>{clearTimeout(t);clearInterval(t)})}});
@@ -69,6 +69,10 @@ async function playTo(a,b,d=Infinity){
   for(const x of [a,b])if(ready(x)&&x.state().S.d<d)choose(x);
   if(Date.now()-t>90000)throw Error('Battle stuck at step '+A.S.d+' / '+B.S.d);await wait(2)}
 }
+// Plays on until both have to choose at the same time (a knockout or a U-turn asks only one of them). False: the battle ended.
+async function bothFree(a,b){const t=Date.now();while(true){const A=a.state(),B=b.state();if(A.S.phase==='over'||B.S.phase==='over')return false;
+ if(!A.busy&&!B.busy&&A.S.d===B.S.d){if(ready(a)&&ready(b))return true;if(A.S.need[0]!==A.S.need[1])for(const x of [a,b])if(ready(x))choose(x)}
+ if(Date.now()-t>20000)throw Error('Never both free');await wait(2)}}
 const same=(a,b,what)=>assert.equal(shot(a),shot(b),what);
 const gone=a=>until('opponent seen leaving',()=>a.state().gone);
 // Parts can run on their own (node scripts/test-online.js 1 mid2 …), so npm test runs them side by side: 1 2 3, mid1 mid2, third, loss, near, local, claim, away.
@@ -143,14 +147,14 @@ async function main(){
   a.forfeit(a.state().me);await until('forfeit seen',()=>b.state().S.phase==='over');assert.equal(b.state().S.winner,1);
   assert.equal(a.savedBattle(),null);assert.equal(b.savedBattle(),null);a.kill();b.kill();c.kill()}
  // A player who stops choosing: the other is told, may claim the win once the time is up, and both record the same result.
- if(part('claim')){let {a,b}=await pair(1);await playTo(a,b,2);await until('both ready',()=>ready(a)&&ready(b));choose(a);
+ if(part('claim'))for(let go=true,n=0;go&&n<12;n++){let {a,b}=await pair(1);await playTo(a,b,1);if(!await bothFree(a,b)){a.kill();b.kill();continue}const d0=a.state().S.d;choose(a);
   await until('choice seen',()=>b.NET.game.g.peers().find(p=>p.peer===a.PEER)?.presence?.acts?.[b.state().S.d]);
   assert.equal(a.claimIn(),-1);assert.equal(a.claimWin(),false,'not right away');
   a.turnTick();b.turnTick();a.CLK.idle=40;b.CLK.me=50;a.turnTick();b.turnTick();assert.match(a.html('#netNote'),/Still waiting/);assert.doesNotMatch(a.html('#netNote'),/Claim the win/);assert.match(b.html('#netNote'),/is waiting for you/);
   a.CLK.idle=90;a.turnTick();assert.match(a.html('#netNote'),/Claim the win/);
   // Choosing in time stops the clock.
-  choose(b);await until('turn played',()=>a.state().S.d>=3&&!a.state().busy);a.turnTick();assert.equal(a.claimIn(),-1);
-  if(a.state().S.phase!=='over'){await until('both ready',()=>ready(a)&&ready(b)||!a.state().S.need[0]||!b.state().S.need[1]);if(ready(a))choose(a);a.turnTick();a.CLK.idle=95;assert.equal(a.claimWin(),true);
+  choose(b);await until('turn played',()=>a.state().S.d>d0&&!a.state().busy);a.turnTick();assert.equal(a.claimIn(),-1);
+  if(await bothFree(a,b)){go=false;choose(a);a.turnTick();a.CLK.idle=95;assert.equal(a.claimWin(),true);
    await until('loser told',()=>b.state().S.phase==='over');assert.equal(a.state().S.winner,0);assert.equal(b.state().S.winner,0);assert.match(b.html('#modalc'),/took too long/);
    assert.equal(a.savedBattle(),null);assert.equal(b.savedBattle(),null);assert.equal(a.myBattles().at(-1).result,'win');assert.equal(b.myBattles().at(-1).result,'loss')}
   a.kill();b.kill()}
@@ -159,6 +163,43 @@ async function main(){
   if(how==='claim'){assert.equal(a.claimWin(),false);a.CLK.gone=61;assert.equal(a.claimWin(),true)}else{a.forfeit(a.state().me)}
   const w=a.state().S.winner;await a.leaveGame();b=launch(sb);await see(a,b);await b.rejoinBattle();await until('seen as gone',()=>b.state().gone||b.state().S.phase==='over');b.CLK.gone=6;
   await until('result learned',()=>b.state().S.phase==='over');assert.equal(b.state().S.winner,w,how);assert.equal(b.myBattles().length,1);assert.equal(b.savedBattle(),null);a.kill();b.kill()}}
+ // Both phones lose each other and both claim the win, or both forfeit in the same moment: a draw for both once they meet again.
+ if(part('settle')){for(const how of ['claim','forfeit']){const {a,b}=await pair(1);await playTo(a,b,3);await until('both free',()=>!a.state().busy&&!b.state().busy);if(a.state().S.phase==='over'){a.kill();b.kill();continue}
+   if(how==='claim'){a.link.up=b.link.up=false;a.link.deliver=b.link.deliver=()=>{};a.state().gone=b.state().gone=true;for(const x of [a,b]){x.NET.status='on';x.CLK.gone=61;assert.equal(x.claimWin(),true)}
+    assert.deepEqual([a,b].map(x=>x.myBattles().at(-1).result),['win','win']);const sa={...a},st=[a,b].map(x=>x.ls.get('ended',[]));assert.ok(st[0][0][3]==='c'&&sa);
+    // The two results meet: the same players on a working network.
+    const [x,y]=[a,b];x.NET.peers=[{peer:y.PEER,presence:{en:st[1]}}];y.NET.peers=[{peer:x.PEER,presence:{en:st[0]}}];x.endedSettle();y.endedSettle()}
+   else{a.forfeit(0);b.forfeit(1);await until('settled',()=>[a,b].every(x=>x.myBattles().at(-1)?.result==='draw'))}
+   assert.deepEqual([a,b].map(x=>x.myBattles().at(-1).result),['draw','draw'],how);a.kill();b.kill()}
+  // A result that was played out is never changed by what the other phone says.
+  {const {a,b}=await pair(1);await playTo(a,b);await until('recorded',()=>a.myBattles().length&&b.myBattles().length);const r=a.myBattles().at(-1).result,key=a.ls.get('ended',[])[0][0];a.NET.peers=[{peer:b.PEER,presence:{en:[[key,1,Date.now(),'c']]}}];a.endedSettle();assert.equal(a.myBattles().at(-1).result,r);a.kill();b.kill()}
+  // A draw that was finished while one player was away.
+  {let {a,b,sb,code}=await pair(1);await playTo(a,b,3);if(a.state().S.phase!=='over'){const key=code+':'+(a.NET.game.rec.seed|0);b.kill();a.state().live=false;a.ls.set('ended',[[key,-1,Date.now(),'']]);await a.leaveGame();a.lobbyPresence();b=launch(sb);await see(a,b);await b.rejoinBattle();await until('gone',()=>b.state().gone);b.CLK.gone=6;await until('told',()=>b.state().S.phase==='over');assert.equal(b.state().S.winner,-1);assert.equal(b.myBattles().at(-1).result,'draw')}a.kill();b.kill()}}
+ // A cup match goes on after the app of the player listed first restarts, and a reported result survives a restart.
+ if(part('cup')){for(const first of [true,false]){const ss=[store(),store(),store()];let [c,a,b]=ss.map(s=>launch(s));for(const x of [a,b,c])x.setCfg({fmt:1,size:3,speed:.15});await see(a,b,c);c.cupCreate(4);const id=c.CUP.id;await until('cup seen',()=>a.cupsNearby().length&&b.cupsNearby().length);
+   a.cupJoin(id);b.cupJoin(id);await until('joined',()=>c.CUP.host.pl.length===3);c.cupStart();const all=[[c,ss[0]],[a,ss[1]],[b,ss[2]]];await until('match',()=>all.filter(([x])=>x.cupMine()&&x.cupMatch(x.cupMine())).length===2);
+   let two=all.filter(([x])=>x.cupMatch(x.cupMine()));const m=two[0][0].cupMatch(two[0][0].cupMine()),me0=two[0][0].cupMatch(two[0][0].cupMine()).me===m.a;let [h,g]=me0?two:[two[1],two[0]];if(!first)[h,g]=[g,h];
+   two[0][0].cupPlay();two[1][0].cupPlay();await until('cup battle',()=>h[0].state()?.online&&g[0].state()?.online);await playTo(h[0],g[0],3);if(g[0].state().S.phase==='over'){for(const [x] of all)x.kill();continue}
+   const before=shot(h[0]),cup=h[0];h[0].kill();await gone(g[0]);const back=launch(h[1]);back.setCfg({speed:.15});assert.ok(back.savedBattle());await until('knows the cup',()=>back.cupMine()&&back.cupMatch(back.cupMine()));back.cupPlay();await until('back in the match',()=>back.state()?.online);assert.equal(shot(back),before);
+   await playTo(back,g[0]);same(back,g[0],'cup match after a restart');for(const x of [back,g[0],...all.map(([x])=>x).filter(x=>x!==cup&&x!==g[0])])x.kill()}
+  const s=store();let x=launch(s);x.ls.set('cupJoin',{id:'QQQQQ',at:Date.now()});x.ls.set('cupRes',[['QQQQQ',0,0,1],['OTHER',0,0,1]]);x.kill();x=launch(s);assert.deepEqual(x.CUP.res,[['QQQQQ',0,0,1]]);x.kill()}
+ // What a hostile or odd phone on the Wi-Fi can do: nothing to the players already there.
+ if(part('hostile')){const {a,b}=await pair(1);await playTo(a,b,2);const send=(from,o)=>a.link.deliver(from,JSON.stringify({r:'rift1',t:'s',...o})),game=a.NET.game.g.peers().find(p=>!p.isMe).presence,room='ca6-'+a.NET.game.code.toLowerCase();
+  // Speaking for the opponent: a forfeit, a claimed win, a huge counter, goodbye.
+  for(const extra of [{ff:true},{won:1}])send('10.0.0.99',{id:b.PEER,v:Date.now()+9e9,b:'zz',rooms:{'':{nm:'B'},[room]:{...game,...extra}}});send('10.0.0.99',{id:b.PEER,v:1e300,rooms:{}});a.link.deliver('10.0.0.99',JSON.stringify({r:'rift1',t:'x',id:b.PEER}));
+  assert.equal(a.state().live,true);assert.ok(other(a,b),'still there');
+  // Broken values, deep nesting and a crowd of invented players.
+  a.link.deliver('10.0.0.98','['.repeat(60000));a.link.deliver('10.0.0.98',`{"r":"rift1","t":"s","id":"00000000000000ff","v":1,"rooms":{"":{"nm":"x","lead":{"toString":1,"valueOf":2},"w":{"toString":1},"inv":{"to":"${a.PEER}","rm":"R","f":{"valueOf":1}},"cup":{"id":"AAAAA","pl":[[1]],"rd":[{"toString":1}],"st":"run"}}}}`);
+  for(let i=0;i<500;i++)send('10.0.0.99',{id:i.toString(16).padStart(16,'0'),v:1,rooms:{'':{nm:'x'+i}}});assert.ok(a.NET.players.length<=16,'crowd kept out: '+a.NET.players.length);assert.ok(other(a,b));
+  await playTo(a,b);same(a,b,'the battle went on');a.kill();b.kill();
+  // Their app restarts with a clock set back: seen again at once.
+  const s=store();let p=launch(s);const q=launch(store());await see(p,q);p.link.up;q.link.deliver(p.host,JSON.stringify({r:'rift1',t:'s',id:p.PEER,v:5,b:'new',rooms:{'':{nm:'Late'}}}));assert.equal(other(q,p)?.nm,'Late');
+  // A challenge from a phone whose clock is far off, and one whose sender looks at another app for a while.
+  q.link.deliver('10.0.0.97',JSON.stringify({r:'rift1',t:'s',id:'00000000000000aa',v:1,rooms:{'':{nm:'Slow',inv:{to:q.PEER,rm:'SLOWW',at:Date.now()-60*60e3}}}}));assert.equal(q.NET.incoming.length,1);
+  p.challenge(q.PEER);await until('sent',()=>p.NET.game&&p.NET.inv);p.NET.players=[];p.inviteTick(20);assert.ok(p.NET.game,'still waiting after 20 s');p.inviteTick(12);await until('cancelled',()=>!p.NET.game);assert.match(p.html('#modalc'),/left/);p.kill();q.kill();
+  // An edit to the team that the other phone hears about too late: both play with the same team.
+  const c=launch(store()),d=launch(store());for(const x of [c,d])x.setCfg({fmt:1,speed:.15});await see(c,d);await c.joinGame('TEAMX',true);await wait(100);const hear=d.link.deliver;let held=true;d.link.deliver=(f,t)=>{if(!held)hear(f,t)};const t=c.team();[t[0],t[1]]=[t[1],t[0]];c.saveLocal();await d.joinGame('TEAMX',false);await wait(100);held=false;
+  await until('battle',()=>c.state()?.S&&d.state()?.S);await playTo(c,d,2);same(c,d,'team edited just before the start');c.kill();d.kill()}
  // A bad network: a quarter of all packets get lost, and the battle still ends the same on both phones.
  if(part('loss')){wifi.loss=.25;const {a,b}=await pair(2);await playTo(a,b);same(a,b,'same final state with lost packets');wifi.loss=0;a.kill();b.kill()}
  // Players nearby, profiles, challenges and friends.

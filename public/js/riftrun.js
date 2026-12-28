@@ -31,13 +31,12 @@ const runLive=()=>B?.live&&B.mode?.k==='run';
 function runBattle(){if(runLive()){view='battle';render();return}const r=runGet();if(r.phase!=='ready')return;
  // A stage battle that was going when the app closed carries on from its last turn.
  if(r.live?.rec&&!RECORD_OK(r.live.rec.v)){r.live=null;runSet(r);modal('<h3>Battle restarts</h3><p>The game was updated while this stage battle was paused, so it starts again from the beginning. Your team is as it was.</p><button id="mclose">OK</button>')}
- if(r.live?.bid&&r.live.rec?.acts){let S;try{S=rpStateAt(r.live.rec,r.live.rec.acts.length)}catch{S=null}
-  if(S&&S.phase==='over'){runAfter(S,r.live.bid);render();return}
-  if(S)return runStart2(r,S,r.live)}
+ if(r.live?.bid&&r.live.rec?.acts){let sv;try{sv=soloBuild(r.live.rec)}catch{sv=null}
+  if(sv)return runStart2(r,sv,r.live)}
  return runStart2(r,null,null)}
-function runStart2(r,state,live){const st=RUN_STAGES[r.stage],foe=r.foe,mine=r.team.map(sanitizeBuild),bid=live?.bid||Date.now();if(!live){r.live={bid};runSet(r)}
+function runStart2(r,sv,live){const state=sv?.state,st=RUN_STAGES[r.stage],foe=r.foe,mine=r.team.map(sanitizeBuild),bid=live?.bid||Date.now();if(!live){r.live={bid};runSet(r)}
  const rv=foe.rv&&rivalById(foe.rv),pid=SP[sanitizeBuild(foe.team[0]).sp].pid;let said=-1;const say=t=>rv&&rivalSay(rv.n,t,pid,rv.c);
- startBattle({mine,foe:foe.team.map(sanitizeBuild),name:foe.name,style:foe.k?{k:foe.k}:null,state,rec:live?.rec,
+ startBattle({mine,foe:foe.team.map(sanitizeBuild),name:foe.name,style:foe.k?{k:foe.k}:null,...sv,
   cfg:{fmt:1,size:6,ban:[],bag:0,rotate:true,every:st.every,surge:st.surge,clearHz:st.clearHz,keepScreens:st.keepScreens!==false,diff:st.diff,pool:FIELDS.map((_,i)=>i)},
   intro:state?`Rift Run, stage ${r.stage+1}: back to your battle with ${foe.name}.`:`Rift Run, stage ${r.stage+1} of ${RUN_STAGES.length}: ${foe.name}${foe.title?', '+foe.title+',':''} blocks the way!`,
   mode:{k:'run',ok:()=>{const x=runGet();return x.phase==='ready'&&x.live?.bid===bid},
@@ -64,7 +63,8 @@ function runItem(i){const r=runGet(),b=r.beaten?.[i],it=b&&b.it;if(!it||it==='no
 function runNext(r){r.stage++;r.beaten=null;r.lost=[];r.phase='ready';r.foe=runFoe(r);runSet(r);render()}
 function runQuit(){askYesNo('Abandon this run?','Your progress in this run is lost.','Abandon','danger').then(y=>{if(!y)return;if(runLive()){B.mode.end=null;forfeit(B.me);B.live=false;B=null}
  const r=runGet();if(r.phase!=='pick'){r.best=Math.max(r.best||0,r.phase==='reward'?r.stage+1:r.stage||0);r.runs=(r.runs||0)+1}r.phase='none';r.live=null;runSet(r);render()})}
-const runMon=(b,extra='',cls='')=>{const m=sanitizeBuild(b);return `<div class="runMon ${cls}" data-info="${infoB(m)}"><span class="runPic">${sprite(m,true)}</span><b>${esc(m.nick)}</b><span class="chips">${m.ty.map(t=>tchip(t)).join('')}</span>${m.it&&m.it!=='none'?`<small class="runIt">${itemIcon(m.it)}${esc(IT[m.it]?.[0]||'')}</small>`:''}${extra}</div>`};
+// tap: the picture opens the details (not inside a button, where the whole card is the choice).
+const runMon=(b,extra='',cls='',tap=true)=>{const m=sanitizeBuild(b);return `<div class="runMon ${cls}" data-info="${infoB(m)}"><span class="runPic"${tap?tapInfo(m.nick):''}>${sprite(m,true)}</span><b>${esc(m.nick)}</b><span class="chips">${m.ty.map(t=>tchip(t)).join('')}</span>${m.it&&m.it!=='none'?`<small class="runIt">${itemIcon(m.it)}${esc(IT[m.it]?.[0]||'')}</small>`:''}${extra}</div>`};
 function runPath(r){return `<ol class="runPath">${RUN_STAGES.map((s,i)=>`<li class="${i<r.stage||r.phase==='won'||r.phase==='reward'&&i===r.stage?'done':i===r.stage+(r.phase==='reward'?1:0)?'now':''}${s.boss?' boss':''}"><span>${s.boss?'👑':i+1}</span></li>`).join('')}</ol>`}
 function runV(){const r=runGet(),head=`<div class="tgHead"><div>${modeBack()}<h2>Rift Run</h2></div>${r.phase!=='none'&&r.phase!=='over'&&r.phase!=='won'?`<button type="button" class="iconBtn quiet" id="runQuit" aria-label="Abandon run" title="Abandon run">${icon('flag')}</button>`:''}</div>`;
  let body='';
@@ -72,7 +72,7 @@ function runV(){const r=runGet(),head=`<div class="tgHead"><div>${modeBack()}<h2
   <ul class="runRules"><li>${icon('ball')}Start with 3 Pokémon</li><li>${icon('trophy')}Win: take a Pokémon or its item</li><li>${icon('warn')}Fainted Pokémon are gone for good</li><li>${icon('plus')}Survivors heal fully between stages</li><li>${icon('swords')}Foes never outnumber you</li><li>${icon('arena')}Arenas get harsher every stage</li></ul>
   <div class="runStats"><span><small>Best</small><b>${r.best?`${r.best}/7`:'—'}</b></span><span><small>Wins</small><b>${r.wins||0}</b></span><span><small>Runs</small><b>${r.runs||0}</b></span></div>
   <button type="button" class="pri runGo" id="runStart">${icon('play')}Start a run</button></div>`;
- else if(r.phase==='pick')body=`<p class="runAsk">Pick <b>3</b> to start your run <span class="mute">${r.pick.length}/3</span></p><div class="runGrid">${r.offer.map((b,i)=>`<button type="button" class="runPickBtn${r.pick.includes(i)?' on':''}" data-rpick="${i}" aria-pressed="${r.pick.includes(i)}">${runMon(b)}</button>`).join('')}</div>
+ else if(r.phase==='pick')body=`<p class="runAsk">Pick <b>3</b> to start your run <span class="mute">${r.pick.length}/3</span></p><div class="runGrid">${r.offer.map((b,i)=>{const m=sanitizeBuild(b);return`<div class="runPickBox"><button type="button" class="runPickBtn${r.pick.includes(i)?' on':''}" data-rpick="${i}" aria-pressed="${r.pick.includes(i)}">${runMon(b,'','',false)}</button><button type="button" class="iconBtn quiet runInfoB" data-tap data-info="${infoB(m)}" aria-label="Details of ${esc(m.nick)}" title="Details">${icon('eye')}</button></div>`}).join('')}</div>
   <button type="button" class="pri runGo" id="runBegin" ${r.pick.length===3?'':'disabled'}>${icon('arrow')}Begin run</button>`;
  else if(r.phase==='ready'){const st=RUN_STAGES[r.stage],f=r.foe,rv=f.rv&&rivalById(f.rv);
   body=`${runPath(r)}<div class="runFoe" style="--rv:${f.c||'#89a6ff'}"><span class="runFoePic">${sprite(sanitizeBuild(f.team[0]),true)}</span><div><span class="micro">Stage ${r.stage+1} · ${esc(st.boss?'Boss':st.n)}</span><b>${esc(f.name)}</b><small>${esc(f.title||'')}${rv?' · '+rv.ic+' '+esc(rv.plan):''}</small></div><button type="button" class="pri rvGo" id="runFight" aria-label="${runLive()||r.live?.rec?'Resume battle':'Battle'}">${icon(runLive()||r.live?.rec?'play':'swords')}</button></div>
