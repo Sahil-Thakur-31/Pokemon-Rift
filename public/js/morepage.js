@@ -26,8 +26,8 @@ function hubV(){const A=tcAnalyse(tcMembers('mine')),got=Object.keys(bdgGet().go
  <div class="hubGrid">
   <button type="button" class="hubTile" data-more="types"><span class="hubArt hubTypes" aria-hidden="true">${art}</span><span class="hubTxt"><b>Type dictionary</b><small>Matchups, chart, type pairs and coverage</small></span>${icon('arrow')}</button>
   <button type="button" class="hubTile" data-more="team"><span class="hubArt hubTeam" aria-hidden="true">${team.slice(0,6).map(b=>sprite(b,false)).join('')}</span><span class="hubTxt"><b>Team coverage</b><small>${A?`${A.sePct}% coverage · ${A.holes.length?A.holes.length+' weak spot'+(A.holes.length===1?'':'s'):'no weak spots'}`:'Weak spots, threats and picks'}</small></span>${icon('arrow')}</button>
-  <button type="button" class="hubTile mini" data-more="badges"><span class="bdgIco on" aria-hidden="true">${icon('trophy')}</span><span class="hubTxt"><b>Badges</b><small>${got} of ${BADGES.length} earned · unlock trainer titles</small></span>${icon('arrow')}</button>
-  <button type="button" class="hubTile mini" data-more="settings"><span class="bdgIco on" aria-hidden="true">${icon('gear')}</span><span class="hubTxt"><b>Settings</b><small>Sound, music, text size, backup and help</small></span>${icon('arrow')}</button>
+  <button type="button" class="hubTile hubSmall" data-more="badges"><span class="bdgIco on" aria-hidden="true">${icon('trophy')}</span><span class="hubTxt"><b>Badges</b><small>${got} of ${BADGES.length} earned · unlock trainer titles</small></span>${icon('arrow')}</button>
+  <button type="button" class="hubTile hubSmall" data-more="settings"><span class="bdgIco on" aria-hidden="true">${icon('gear')}</span><span class="hubTxt"><b>Settings</b><small>Sound, music, text size, backup and help</small></span>${icon('arrow')}</button>
  </div></div>`}
 
 // ---------- Team coverage ----------
