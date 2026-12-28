@@ -374,7 +374,7 @@ details.card.advanced{margin-top:16px}
 .arena .plate.n3{width:min(19.5%,150px)}
 .arena .plate.p1.n3.k1{left:21%}.arena .plate.p1.n3.k2{left:41%}.arena .plate.p0.n3.k0{right:41%}.arena .plate.p0.n3.k1{right:21%}
 @media(max-width:600px){.arena .plate.n3{width:32%}.arena .plate.p1.n3.k1{left:34%}.arena .plate.p1.n3.k2{left:67%}.arena .plate.p0.n3.k0{right:67%}.arena .plate.p0.n3.k1{right:34%}}
-.netNote{padding:10px 16px;border-radius:14px;background:light-dark(#fff3d6,#33270f);border:1px solid var(--gold);font-size:14px;line-height:1.4}.netNote[hidden]{display:none}
+.netNote{padding:10px 16px;border-radius:14px;background:light-dark(#fff3d6,#33270f);border:1px solid var(--gold);font-size:14px;line-height:1.4}.netNote[hidden]{display:none}.netClk{font-variant-numeric:tabular-nums;font-weight:800}.netClaim{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:6px 0 0 8px;padding:0 14px;vertical-align:middle}
 
 /* ==================== 1.8: the finished look ====================
    Words never split: names wrap between words, and data sits in rows and tiles instead of tables.

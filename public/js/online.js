@@ -204,7 +204,7 @@ function feedback(msg){const el=$('#friendMessage')||$('#accountMessage');if(el)
 function onlineNow(){
  const list=[];
  for(const p of NET.peers){const pr=p.presence||{};if(typeof pr.nm!=='string'||!pr.nm)continue;
-  list.push({peer:p.peer,me:!!p.isMe,nm:pr.nm.slice(0,20),st:pr.st==='battle'?'battle':'idle',lead:+pr.lead||0,sh:pr.sh===1,w:Math.max(0,+pr.w|0),l:Math.max(0,+pr.l|0),inv:pr.inv,dec:pr.dec})}
+  list.push({peer:p.peer,me:!!p.isMe,nm:pr.nm.slice(0,20),st:pr.st==='battle'?'battle':'idle',lead:+pr.lead||0,sh:pr.sh===1,w:Math.max(0,+pr.w|0),l:Math.max(0,+pr.l|0),old:pr.bv!==BATTLE_VERSION,inv:pr.inv,dec:pr.dec})}
  return list;
 }
 const shownName=p=>p.nm;
@@ -235,7 +235,7 @@ function liteTeam(){return team.slice(0,6).map(b=>({p:SP[b.sp].pid,n:b.nick,ab:b
 function lobbyPresence(){
  if(!NET.room)return;
  const inv=NET.inv?{to:NET.inv.to,rm:NET.inv.rm,at:NET.inv.at,bn:NET.inv.bn||cfg.ban,f:NET.inv.f,z:NET.inv.z,lv:NET.inv.lv,...(NET.inv.dr?{dr:1}:{})}:null,st=myStats(),cp=typeof cupPresence==='function'?cupPresence():{};
- NET.room.presence({nm:myName(),st:B?.live||NET.game&&!NET.inv?'battle':'idle',inv,dec:NET.dec||null,lead:myLead(),sh:myLeadShiny()?1:0,w:st.wins,l:st.losses,dl:typeof dailyMine==='function'?dailyMine():null,tr:typeof myTrophies==='function'?myTrophies().length:0,...cp}).catch(()=>{});
+ NET.room.presence({nm:myName(),st:B?.live||NET.game&&!NET.inv?'battle':'idle',inv,dec:NET.dec||null,lead:myLead(),sh:myLeadShiny()?1:0,w:st.wins,l:st.losses,dl:typeof dailyMine==='function'?dailyMine():null,tr:typeof myTrophies==='function'?myTrophies().length:0,bv:BATTLE_VERSION,en:endedMine().length?endedMine():null,...cp}).catch(()=>{});
 }
 function toast(){const n=NET.incoming[0];if(!n||NET.toasted===n.rm)return;NET.toasted=n.rm;
  // The challenger's rules count: say which groups are switched off and who on your team sits out.
@@ -255,6 +255,7 @@ function challenge(peer){
  const p=(NET.players||[]).find(x=>x.peer===peer&&!x.me);
  if(!p){modal('<h3>Not nearby</h3><p>That player is not on this Wi-Fi right now.</p><button id="mclose">OK</button>');return}
  if(p.st==='battle'){modal(`<h3>${esc(p.nm)} is in a battle</h3><p>Try again when it is over.</p><button id="mclose">OK</button>`);return}
+ if(p.old){modal(`<h3>Different game versions</h3><p>${esc(p.nm)} plays another version of the game. Update it on both devices to battle each other.</p><button id="mclose">OK</button>`);return}
  const rm=newCode(),n=Math.min(cfg.fmt|0||1,cfg.size);NET.inv={to:peer,rm,at:Date.now(),nm:p.nm,bn:[...cfg.ban],dr:!!cfg.draft,f:n,z:cfg.size,lv:cfg.lvl};lobbyPresence();friendsPing();
  Promise.resolve(joinGame(rm,true,{draft:!!cfg.draft})).catch(()=>{}).then(()=>{if(!NET.game&&NET.inv?.rm===rm){NET.inv=null;lobbyPresence();friendsPing();if(view==='online')renderOnlineLists()}});if(view!=='online')go('online');
  // No answer in 5 minutes: the challenge ends (their game stops showing it then too).
@@ -271,7 +272,7 @@ function playerRow(p){
  const busy=p.st==='battle'||!!NET.game||!!B?.live,waiting=NET.inv?.to===p.peer,friend=!p.me&&isFriend(p.peer);
  return `<div class="playerRow${p.me?' me':''}"><button type="button" class="pOpen" data-pv="${esc(p.peer)}" aria-label="View ${esc(p.nm)}’s profile"><span class="avWrap">${avatar(p.lead,p.sh)}<i class="aDot ${p.st}"></i></span>
   <span class="pInfo"><b>${esc(p.nm)}${friend?`<span class="fMark" title="Friend">${icon('friends')}</span>`:''}</b>
-   <span class="pMeta"><span class="status ${p.st}"><i></i>${stWord(p.st)}</span><span class="rec">${p.w}W · ${p.l}L</span></span></span></button>
+   <span class="pMeta"><span class="status ${p.st}"><i></i>${p.old&&!p.me?'Different version':stWord(p.st)}</span><span class="rec">${p.w}W · ${p.l}L</span></span></span></button>
   <div class="pBtns">${chalBtn(p.peer,p.nm,busy,waiting)+(friend?'':iconBtn('userPlus',`data-add="${esc(p.peer)}"`,'Add '+p.nm+' as a friend'))}</div></div>`;
 }
 function friendRow(f){
@@ -569,7 +570,7 @@ function editProfile(){
 // Each device keeps its own record of the battles it played: the result, how each Pokémon did, the highlights,
 // the ratings and, for the latest battles, the turn-by-turn log and the coach's advice (see battleSheet).
 function reportOnline(G,S){
- if(!G?.rec||G.reported||S.phase!=='over')return;G.reported=true;const me=G.host?0:1;
+ if(!G?.rec||G.reported||S.phase!=='over')return;G.reported=true;const me=G.host?0:1;endedAdd(G,S.winner);
  const r=G.rec;saveBattle(S,me,{id:r.nonce,at:Date.now(),kind:'online',fmt:S.n,turns:Math.max(0,S.turn-1),result:S.winner===-1?'draw':S.winner===me?'win':'loss',
   opp:String(r.names[1-me]||'Trainer').slice(0,24),oppId:G.peer,...(G.draft||G.cup?{md:G.cup?(G.draft?'Rift Cup · Draft':'Rift Cup'):'Draft · nearby'}:{}),rp:{v:r.v,seed:r.seed,cfg:cleanCfg(r.cfg),teams:r.teams,names:r.names,kits:r.kits,acts:r.log,me,...(S.forfeit!=null?{ff:S.forfeit}:{})}});
  if(typeof ghostLearn==='function')try{ghostLearn(G.peer,r.names[1-me],S,1-me,G.draft?null:r.teams[1-me])}catch(e){console.error('ghost',e)}
@@ -638,7 +639,8 @@ function gamePeers(peers){const G=NET.game;if(!G)return;const other=peers.find(p
     if(Date.now()-G.away>60e3){G.left=true;G.g.presence({dq:1}).catch(()=>{});if(DRAFTM.st?.code===G.code){DRAFTM.st=null;render()}leaveGame();modal('<h3>Draft over</h3><p>Your opponent left the draft.</p><button id="mclose">OK</button>')}return}
    draftNet(G,peers);if(NET.game!==G)return}
   if(!other)return;const op=other.presence;
-  if(op.dexVersion!==BATTLE_VERSION){if(!G.warned){G.warned=true;modal('<h3>Different game versions</h3><p>Both trainers need the same Pokémon database build.</p><button id="mclose">OK</button>')}return}
+  // The room closes a moment later, so the other player hears about it too.
+  if(op.dexVersion!==BATTLE_VERSION){if(!G.warned){G.warned=true;setTimeout(()=>{if(NET.game===G)leaveGame()},1500);modal('<h3>Different game versions</h3><p>You and the other player have different versions of the game. Update it on both devices to battle each other.</p><button id="mclose">OK</button>')}return}
   if(!Array.isArray(op.team)||op.team.length!==(G.draft?G.dn:6)||op.team.some(b=>!b||!Number.isInteger(b.sp)||!SP[b.sp]))return;
   // A draft starts only when both drafted teams are in, and theirs is what they picked.
   if(G.draft){const st=DRAFTM.st;if(!Array.isArray(mine?.presence?.team)||!st||st.code!==G.code||dfTotal(st)<st.n*2||op.team.map(b=>b.sp).join()!==st.picks[1-st.me].join())return}
@@ -654,6 +656,8 @@ function gamePeers(peers){const G=NET.game;if(!G)return;const other=peers.find(p
  if(!op){if(B.live&&!B.gone){B.gone=true;feed('Your opponent lost connection. The battle carries on if they come back.','x')}netNote();return}
  if(B.gone){B.gone=false;if(B.live)feed('Your opponent is back.','x')}netNote();
  if(op.presence.ff&&B.live){forfeit(1-B.me);B.live=false;dropBattle(G);return}
+ // They waited too long for this player and took the win.
+ if(op.presence.won&&B.live){lateEnd(G,1-B.me);return}
  tryAdvance(op.presence.acts||{})}
 async function tryAdvance(oacts){const G=NET.game;if(!B||!B.online||B.busy||!G)return;const S=B.S;if(S.phase==='over'){B.live=false;return}
  const me=B.me;if(!S.need[me]&&G.acts[S.d]==null)B.net.send(S.d,{k:'pass'});
@@ -701,9 +705,42 @@ function battleMoved(){const G=NET.game;if(!B?.online||!B.live||!G?.rec)return;c
  try{sessionStorage.removeItem('ca6_online')}catch{}
  const old=NET.game;B=null;NET.game=null;old?.g.leave().catch(()=>{});view='online';render();modal('<h3>Battle moved</h3><p>You rejoined this battle in another tab or window. Carry on there.</p><button id="mclose">OK</button>')}
 // One line above the controls that says who is offline, if anyone.
-function netNote(){const el=$('#netNote');if(!el)return;let t='';
- if(B?.online&&B.live){if(NET.status==='off')t=(NET.via==='wifi'?'<b>Connection lost.</b> It reconnects by itself. ':'<b>No Wi-Fi.</b> Reconnect to carry on. ')+(B.sent?'Your choice is saved and will be sent when you are back.':'You can still choose your next move.');
-  else if(B.gone)t='<b>Your opponent lost connection.</b> The battle carries on when they come back.'}
- el.innerHTML=t;el.hidden=!t}
+function netNote(){const el=$('#netNote');if(!el)return;let t='';const clk=s=>`<span class="netClk" aria-hidden="true">${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}</span>`;
+ if(B?.online&&B.live){const c=claimIn(),nm=esc(B.S.sides[1-B.me].name);if(NET.status==='off')t=(NET.via==='wifi'?'<b>Connection lost.</b> It reconnects by itself. ':'<b>No Wi-Fi.</b> Reconnect to carry on. ')+(B.sent?'Your choice is saved and will be sent when you are back.':'You can still choose your next move.');
+  else if(B.gone)t='<b>Your opponent lost connection.</b> The battle carries on when they come back.'+(c>0?` ${clk(c)}`:'');
+  else if(CLK.idle>=30)t=`<b>Still waiting for ${nm}.</b>`+(c>0?` You can take the win in ${clk(c)}`:' They ran out of time.');
+  else if(CLK.me>=turnTime()-45)t=`<b>${nm} is waiting for you.</b> `+(CLK.me<turnTime()?`Choose within ${clk(turnTime()-CLK.me)}`:'They can take the win now.');
+  if(c===0&&NET.status!=='off')t+=`<button type="button" class="netClaim" id="netClaim">${icon('trophy')}<span>Claim the win</span></button>`}
+ // Redrawn only when it changes, so the button keeps its focus.
+ if(el.noteT===t&&el.hidden===!t)return;el.noteT=t;el.innerHTML=t;el.hidden=!t;const b=$('#netClaim');if(b)b.onclick=claimAsk}
+// ---------- waiting for the opponent ----------
+// A player who left, or who is there but doesn't choose, can't hold up a battle for ever: after a minute away, or once the time
+// for a turn is over, the other one may claim the win (or keep waiting). Only time this app was running and online counts,
+// so a phone that slept doesn't jump ahead.
+const CLK={id:'',gone:0,idle:0,me:0,t:0},GONE_CLAIM=60,turnTime=()=>90+30*((B?.S?.n||1)-1);
+const endKey=G=>G.code+':'+(G.rec.seed|0);
+// Seconds until the win can be claimed; 0: now; -1: nothing to claim.
+function claimIn(){if(!B?.online||!B.live||!NET.game?.started)return -1;if(B.gone)return Math.max(0,GONE_CLAIM-CLK.gone);return CLK.idle>=30?Math.max(0,turnTime()-CLK.idle):-1}
+function turnTick(){const now=Date.now(),dt=clamp((now-CLK.t)/1000,0,2),G=NET.game;CLK.t=now;
+ if(!B?.online||!B.live||!G?.started||!G.rec||B.S.phase==='over'){CLK.id='';CLK.gone=CLK.idle=CLK.me=0;return}
+ const S=B.S,id=endKey(G)+':'+S.d;if(CLK.id!==id){CLK.id=id;CLK.idle=CLK.me=0;if(!B.gone)CLK.gone=0}
+ if(NET.status!=='off'){const op=G.g.peers().find(p=>p.peer===G.peer);
+  if(B.gone){CLK.gone+=dt;if(CLK.gone>=5&&endedSeen(G))return}
+  else{CLK.gone=0;if(!B.busy&&op){const mine=G.acts[S.d]!=null||!S.need[B.me],theirs=op.presence?.acts?.[S.d]!=null;if(mine&&!theirs)CLK.idle+=dt;else if(!mine&&theirs)CLK.me+=dt}}}
+ netNote()}
+function claimAsk(){const nm=B?.S?.sides[1-B.me]?.name||'Your opponent';if(claimIn()!==0)return;
+ askYesNo('Claim the win?',`${nm} ${B.gone?'has been away for a while':'has not chosen a move in time'}. The battle ends and counts as your win. You can also keep waiting.`,'Claim win').then(y=>{if(!y)return;
+  if(claimIn()!==0){modal(`<h3>${esc(nm)} is back</h3><p>The battle carries on.</p><button id="mclose">OK</button>`);return}claimWin()})}
+function claimWin(){const G=NET.game;if(claimIn()!==0||!G?.rec)return false;dropBattle(G);G.g.presence({won:1}).catch(()=>{});endBattleAs(B.me);return true}
+// The battle ends without being played out: the loser's side is marked as having left.
+function endBattleAs(w){const S=B.S;S.timedOut=true;forfeit(1-w)}
+// The other player's app says the battle is over (they claimed it, or finished it while this one was away).
+function lateEnd(G,w){if(!B?.live)return;dropBattle(G);const won=w===B.me;
+ endBattleAs(w);modal(won?'<h3>You won this battle</h3><p>It ended while you were away.</p><button id="mclose">OK</button>':'<h3>This battle is over</h3><p>You were away or took too long to choose, so it counts as a win for the other player.</p><button id="mclose">OK</button>')}
+// How this device's last online battles ended, shared with players nearby for 3 hours: a player who comes back to a battle
+// the other one has finished learns the result instead of waiting for nobody.
+function endedMine(){const l=ls.get('ended',[]);return Array.isArray(l)?l.filter(x=>Array.isArray(x)&&Date.now()-x[2]<KEEP_FOR).slice(-4):[]}
+function endedAdd(G,w){ls.set('ended',[...endedMine().filter(x=>x[0]!==endKey(G)),[endKey(G),w,Date.now()]].slice(-4))}
+function endedSeen(G){const l=(NET.peers||[]).find(p=>p.peer===G.peer)?.presence?.en,x=Array.isArray(l)&&l.find(e=>Array.isArray(e)&&e[0]===endKey(G));if(!x||(x[1]!==0&&x[1]!==1))return false;lateEnd(G,x[1]);return true}
 // Online input is cleaned by the engine into a legal action for every slot.
 function validAct(S,s,a){if(!S.need[s])return{k:'pass'};const c=cleanSide(S,s,a);return S.n===1?c[0]:{k:'multi',a:c}}

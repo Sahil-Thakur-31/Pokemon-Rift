@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const read=name=>fs.readFileSync(path.join(__dirname,'..','public',name),'utf8');
 const source=read('pokemon.js')+'\n{\n'+[...read('index.html').matchAll(/<script src="(js\/[^"]+)"><\/script>/g)].map(m=>read(m[1])).join('\n')
- +`\nreturn {challenge,acceptChallenge,declineChallenge,openProfile,view:()=>view,NET,PEER,BATTLE_VERSION,myBattles,myStats,myFriends,addFriend,removeFriend,saveLocal,lobbyPresence,snapshot,BAG,BAG_KIT,cleanBag,aiChoose,savedBattle,rejoinBattle,joinGame,leaveGame,submit,forfeit,state:()=>B,setCfg:o=>Object.assign(cfg,o),team:()=>team,setTeam:list=>{team=list.map(([id,...keys])=>{const b=build(dexIndex.get(id));b.mv=keys.map(k=>MV.find(m=>m.key===k).id);for(const x of b.mv)if(!SP[b.sp].learn.includes(x))throw Error(b.name+' cannot learn '+MV[x].n);return b})},html:q=>document.querySelector(q).innerHTML,hidden:q=>document.querySelector(q).hidden};}`;
+ +`\nreturn {challenge,acceptChallenge,declineChallenge,openProfile,view:()=>view,NET,PEER,BATTLE_VERSION,CLK,claimIn,claimWin,turnTick,myBattles,myStats,myFriends,addFriend,removeFriend,saveLocal,lobbyPresence,snapshot,BAG,BAG_KIT,cleanBag,aiChoose,savedBattle,rejoinBattle,joinGame,leaveGame,submit,forfeit,state:()=>B,setCfg:o=>Object.assign(cfg,o),team:()=>team,setTeam:list=>{team=list.map(([id,...keys])=>{const b=build(dexIndex.get(id));b.mv=keys.map(k=>MV.find(m=>m.key===k).id);for(const x of b.mv)if(!SP[b.sp].learn.includes(x))throw Error(b.name+' cannot learn '+MV[x].n);return b})},html:q=>document.querySelector(q).innerHTML,hidden:q=>document.querySelector(q).hidden};}`;
 // The pretend Wi-Fi: every running game has an address; packets arrive a moment later, and a share of them can get lost.
 const wifi={hosts:new Map(),loss:0,sent:0};
 function nearby(host){
@@ -71,7 +71,7 @@ async function playTo(a,b,d=Infinity){
 }
 const same=(a,b,what)=>assert.equal(shot(a),shot(b),what);
 const gone=a=>until('opponent seen leaving',()=>a.state().gone);
-// Parts can run on their own (node scripts/test-online.js 1 mid2 …), so npm test runs them side by side: 1 2 3, mid1 mid2, third, loss, near, local.
+// Parts can run on their own (node scripts/test-online.js 1 mid2 …), so npm test runs them side by side: 1 2 3, mid1 mid2, third, loss, near, local, claim, away.
 const PARTS=process.argv.slice(2),part=p=>!PARTS.length||PARTS.includes(p);
 async function main(){
  for(const fmt of [1,2,3].filter(f=>part(String(f)))){
@@ -121,7 +121,8 @@ async function main(){
   a.kill();b.kill();
  }
  // Moves that stop the turn in the middle (U-turn, Baton Pass, Revival Blessing…): only one player chooses, and closing the app right then is fine.
- for(const fmt of [1,2].filter(f=>part('mid'+f))){let {a,b,sb}=await pair(fmt,async(a,b)=>{a.setTeam([[251,'uturn','batonpass','futuresight','leechseed'],[923,'revivalblessing','voltswitch','closecombat'],[151,'uturn','batonpass','transform','encore'],[123,'uturn','batonpass','substitute'],[145,'voltswitch','uturn','roost'],[954,'revivalblessing','psychic','substitute']]);b.setTeam([[967,'shedtail','uturn','outrage'],[151,'voltswitch','batonpass','taunt','roost'],[149,'outrage','dragontail','fly'],[135,'voltswitch','batonpass','wish'],[251,'uturn','batonpass','perishsong','futuresight'],[110,'explosion','destinybond','sludgebomb']])});
+ // The battles are random, so one without such a moment on the guest's side is played again.
+ const todo=[1,2].filter(f=>part('mid'+f));let tries=0;while(todo.length){const fmt=todo[0];let {a,b,sb}=await pair(fmt,async(a,b)=>{a.setTeam([[251,'uturn','batonpass','futuresight','leechseed'],[923,'revivalblessing','voltswitch','closecombat'],[151,'uturn','batonpass','transform','encore'],[123,'uturn','batonpass','substitute'],[145,'voltswitch','uturn','roost'],[954,'revivalblessing','psychic','substitute']]);b.setTeam([[967,'shedtail','uturn','outrage'],[151,'voltswitch','batonpass','taunt','roost'],[149,'outrage','dragontail','fly'],[135,'voltswitch','batonpass','wish'],[251,'uturn','batonpass','perishsong','futuresight'],[110,'explosion','destinybond','sludgebomb']])});
   let mid=0,reopened=false;const t=Date.now();
   while(a.state().S.phase!=='over'||b.state().S.phase!=='over'){
    if(Date.now()-t>60000)throw Error('Stuck: '+JSON.stringify([a,b].map(x=>({sent:x.state().sent,busy:x.state().busy,live:x.state().live,d:x.state().S.d,need:x.state().S.need,acts:x.NET.game?.acts,op:x.NET.game?.g.peers().map(p=>[p.isMe,p.presence.acts])}))));
@@ -132,7 +133,7 @@ async function main(){
    for(const x of [a,b])if(ready(x)){const B=x.state(),pick=aiChoosePlain(x,B);
     if(B.S.phase==='choose'){const one=q=>q.k==='move'&&q.i>=0&&Math.random()<.7?{...q,i:Math.floor(Math.random()*4)}:q;if(pick.k==='multi')pick.a=pick.a.map(one);else Object.assign(pick,one(pick))}x.submit(pick)}
    await wait(2)}
-  same(a,b,'same final state after mid-turn switches');assert(mid>2&&reopened,'mid-turn choices happened: '+mid+' '+reopened+' '+fmt);a.kill();b.kill()}
+  same(a,b,'same final state after mid-turn switches');if(!(mid>2&&reopened)&&tries++<6){a.kill();b.kill();continue}todo.shift();assert(mid>2&&reopened,'mid-turn choices happened: '+mid+' '+reopened+' '+fmt);a.kill();b.kill()}
  // A stranger, or a player whose saved battle is gone, must not start a second battle in the same room.
  if(part('third')){const {a,b,code}=await pair(1);await playTo(a,b,2);
   const c=launch(store());await see(a,b,c);
@@ -141,6 +142,23 @@ async function main(){
   // Forfeiting clears the saved battle on both sides.
   a.forfeit(a.state().me);await until('forfeit seen',()=>b.state().S.phase==='over');assert.equal(b.state().S.winner,1);
   assert.equal(a.savedBattle(),null);assert.equal(b.savedBattle(),null);a.kill();b.kill();c.kill()}
+ // A player who stops choosing: the other is told, may claim the win once the time is up, and both record the same result.
+ if(part('claim')){let {a,b}=await pair(1);await playTo(a,b,2);await until('both ready',()=>ready(a)&&ready(b));choose(a);
+  await until('choice seen',()=>b.NET.game.g.peers().find(p=>p.peer===a.PEER)?.presence?.acts?.[b.state().S.d]);
+  assert.equal(a.claimIn(),-1);assert.equal(a.claimWin(),false,'not right away');
+  a.turnTick();b.turnTick();a.CLK.idle=40;b.CLK.me=50;a.turnTick();b.turnTick();assert.match(a.html('#netNote'),/Still waiting/);assert.doesNotMatch(a.html('#netNote'),/Claim the win/);assert.match(b.html('#netNote'),/is waiting for you/);
+  a.CLK.idle=90;a.turnTick();assert.match(a.html('#netNote'),/Claim the win/);
+  // Choosing in time stops the clock.
+  choose(b);await until('turn played',()=>a.state().S.d>=3&&!a.state().busy);a.turnTick();assert.equal(a.claimIn(),-1);
+  if(a.state().S.phase!=='over'){await until('both ready',()=>ready(a)&&ready(b)||!a.state().S.need[0]||!b.state().S.need[1]);if(ready(a))choose(a);a.turnTick();a.CLK.idle=95;assert.equal(a.claimWin(),true);
+   await until('loser told',()=>b.state().S.phase==='over');assert.equal(a.state().S.winner,0);assert.equal(b.state().S.winner,0);assert.match(b.html('#modalc'),/took too long/);
+   assert.equal(a.savedBattle(),null);assert.equal(b.savedBattle(),null);assert.equal(a.myBattles().at(-1).result,'win');assert.equal(b.myBattles().at(-1).result,'loss')}
+  a.kill();b.kill()}
+ // A player who closes the app: the other claims the win and leaves the room; whoever comes back later learns the result.
+ if(part('away')){for(const how of ['claim','finish']){let {a,b,sb}=await pair(1);await playTo(a,b,3);await until('both free',()=>!a.state().busy&&!b.state().busy);b.kill();await gone(a);
+  if(how==='claim'){assert.equal(a.claimWin(),false);a.CLK.gone=61;assert.equal(a.claimWin(),true)}else{a.forfeit(a.state().me)}
+  const w=a.state().S.winner;await a.leaveGame();b=launch(sb);await see(a,b);await b.rejoinBattle();await until('seen as gone',()=>b.state().gone||b.state().S.phase==='over');b.CLK.gone=6;
+  await until('result learned',()=>b.state().S.phase==='over');assert.equal(b.state().S.winner,w,how);assert.equal(b.myBattles().length,1);assert.equal(b.savedBattle(),null);a.kill();b.kill()}}
  // A bad network: a quarter of all packets get lost, and the battle still ends the same on both phones.
  if(part('loss')){wifi.loss=.25;const {a,b}=await pair(2);await playTo(a,b);same(a,b,'same final state with lost packets');wifi.loss=0;a.kill();b.kill()}
  // Players nearby, profiles, challenges and friends.

@@ -13,6 +13,8 @@ render();
 // An online battle that was cut short by closing the app can be picked up again.
 offerRejoin();
 setInterval(()=>{if(B?.online&&B.live&&NET.game?.rec)keepBattle(NET.game)},4000);
+// The clock for an opponent who left or doesn't choose.
+setInterval(turnTick,1000);
 addEventListener('storage',e=>{if(e.key==='ca6_online')battleMoved()});
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&window.self===window.top&&!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()))navigator.serviceWorker.register('sw.js').catch(()=>{});
 // Home keeps its clock-based lines fresh (the daily puzzle's countdown, "x min ago", cups nearby): on returning to the app and once a minute.
