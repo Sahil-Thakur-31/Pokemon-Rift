@@ -42,7 +42,7 @@ function go(v,back=false){
  if(!back&&v!==view)navPush();
  view=v;render();const a=$('#app');a.classList.remove('enter');void a.offsetWidth;a.classList.add('enter');window.scrollTo(0,0)
 }
-function navOn(){const v=view==='more'&&typeof MORE_MODES!=='undefined'&&MORE_MODES[MORE.page]?(typeof modeBackTo==='function'?modeBackTo():'home'):view;document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===v))}
+function navOn(){const v=view==='more'&&typeof MORE_MODES!=='undefined'&&MORE_MODES[MORE.page]&&!(MORE_TOOLS.has(MORE.page)&&NAV.at(-1)?.v==='more')?(typeof modeBackTo==='function'?modeBackTo():'home'):view;document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===v))}
 
 // Pictures: sharp artwork everywhere (art/hd front, art/hdb back view), the 96px pixel sprites only when a form has none,
 // the shiny colours when the Pokémon is shiny. Your own Pokémon in battle is seen from behind.

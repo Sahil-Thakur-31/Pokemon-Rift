@@ -2812,7 +2812,8 @@ body:not([data-view=account]) footer{display:none}
 @keyframes bdgIn{from{opacity:0;transform:translateY(-14px)}}
 @media(prefers-reduced-motion:reduce){.bdgToast{animation:none}}
 .titleTag{display:inline-flex;align-items:center;padding:1px 9px;border-radius:99px;background:#ffbc5424;border:1px solid #ffbc5466;color:#ffd591;font-size:calc(12px*var(--fs));font-weight:700;line-height:1.5;white-space:nowrap}
-.hubIco{justify-content:center;color:var(--gold)}.hubIco .ico{width:44px;height:44px}
+.hubTile.mini{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto;align-self:start}.hubTile.mini>.ico{grid-row:auto;grid-column:auto}.hubTile.mini .bdgIco{color:#1a1205}
+.bdgT .bdgWin{color:#ffd591}
 
 /* ---------- settings ---------- */
 .setGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;align-items:start}
@@ -2828,3 +2829,5 @@ body:not([data-view=account]) footer{display:none}
 .guideIco{display:grid;place-items:center;width:72px;height:72px;border-radius:22px;background:linear-gradient(140deg,#ffcf6b,#e08a1e);color:#1a1205}.guideIco .ico{width:36px;height:36px}
 .guideDots{display:flex;gap:6px;margin:4px 0}.guideDots i{width:8px;height:8px;border-radius:9px;background:#ffffff26}.guideDots i.on{width:22px;background:var(--gold)}
 #app:focus,#modalc:focus{outline:none}
+/* With larger text, a rule's name sits above its choices instead of beside them. */
+[data-text=big] .setSeg{display:grid;grid-template-columns:1fr;gap:6px}[data-text=big] .setSeg .segLabel{white-space:normal}[data-text=big] .segBtns button{padding-inline:2px}
