@@ -1,112 +1,117 @@
 # Pokémon Rift
 
-Turn-based 6v6 creature battles with a battlefield that changes every few turns.
-Play the computer rival, or battle friends online with a room code.
-
-The project has three parts:
+Turn-based Pokémon battles on a battlefield that changes every few turns. Play the computer, or friends on the same Wi-Fi.
+The game works offline; there is no sign-in and nothing to host.
 
 | Part | Where | What it does |
 |---|---|---|
-| Game | `public/` | `index.html` is the page shell. Code is in `js/` (data, engine, ui, online, main, loaded in that order), styles in `css/app.css`, game data in `pokemon.js` and Pokémon pictures in `art/`. Works offline. |
-| Battle server | `server/server.js` | Serves the web app and relays online rooms over WebSocket (`/ws`). |
-| Android app | `android/` | Capacitor wrapper that turns `public/` into an APK. |
+| Game | `public/` | `index.html` is the page shell. Code is in `js/`, styles in `css/app.css`, game data in `pokemon.js`, `pokedex.js` and `levelup.js`, pictures in `art/`. |
+| Android app | `android/` | Capacitor wrapper around `public/`, plus a small plugin (`NearbyPlugin.java`) that finds other phones on the Wi-Fi and saves backup files. |
+| Local server | `server/server.js` | Serves the game to a browser and lets browsers find players nearby (`/nearby`). |
 
-Online battles still use a shared random seed. The server now stores trainer accounts, teams, rules and mutual friendships in SQLite.
+The scripts in `public/js` are plain `<script>` files that share one scope, in the order `index.html` lists them. A new file has to
+be added to `index.html` and to the list in `sw.js`.
 
-## Trainer accounts and friends
+## What's in the game
 
-Run with Node 22.13 or newer. The server uses built-in SQLite. Start the server with npm start and open http://localhost:8080. The Windows shortcut in the output folder starts a loopback-only server on this PC. Leave it running while you play.
+- **Battle**: single, double and triple, 1 to 6 Pokémon a side, Easy, Normal and Hard. On Hard the rival thinks a turn ahead and
+  doesn't announce its move (Rules → Advanced rules → "Announce on Hard too" changes that).
+- **Rivals**: six trainers with their own plan, who remember how you play. Ghosts copy friends you have battled.
+- **Rift Run**: seven battles in a row; what faints is gone. **Rift Tower**: an endless climb where nothing heals between floors.
+- **Daily Rift**: one puzzle a day, the same for everyone. **Rift Quiz**: guess the Pokémon.
+- **Draft**: ban and pick from a shared pool. **Rift Cup**: a knockout cup for 2 to 8 players on the same Wi-Fi.
+- **Replays and coach**: watch any saved battle again, take over from any turn, and see what you could have done better.
+- **Badges** for goals in every mode; many unlock a trainer title.
+- **Pokédex, type dictionary and team coverage**.
 
-1. Choose Sign in → Create account. Enter a unique username and a password of 10–128 characters. Keep “Use my current team and rules” selected to copy your guest team. Guest startup always uses the preset even if an older local save exists. Old local friend codes must be exchanged again.
-2. Signed-in changes to your six slots and rules save automatically. Check the save indicator before closing. Unsaved offline edits are held in memory until reconnect. A conflicting version prompts you to choose which save to keep. Guest edits are temporary.
-3. In Online & friends, share your six-character trainer code. Send a request, then the recipient can accept or decline. Accepted friends can challenge each other. Removing a friend removes the connection on both sides.
-4. Sign out from your username in the navigation before handing the device to someone else. Sessions use tab storage and expire after seven days at most. There is no password recovery service.
+It uses its own rules engine, written to follow the Generation 9 rules, with 73 held items. Some rare interactions can still
+differ from the console games.
 
-### Server and data
+## Playing with friends
 
-Your accounts exist on this server only. The default database is data/arena.sqlite outside the public folder. Stop the server before copying the entire data directory for a backup. Set ARENA_DATA_DIR to a private persistent directory when hosting. Do not commit, publish or put this directory in public. Passwords use individually salted scrypt hashes. Session tokens are stored as hashes on the server.
+Everyone joins the same Wi-Fi (or one phone's hotspot) and opens **Friends**. Phones find each other on their own. The challenger's
+rules count for both. Both need the same version of the game.
 
-Local sign-in works on localhost. Remote account access, including the Android app, needs a trusted HTTPS address with WebSocket support at /ws. Set TLS_CERT_FILE and TLS_KEY_FILE for direct HTTPS, or use a TLS reverse proxy. Set TRUST_PROXY=1 only when a trusted proxy overrides X-Forwarded-Proto and the backend is inaccessible directly. Use HOST=127.0.0.1 for a local proxy or desktop-only server. HTTP over Wi-Fi supports guest room battles only. The APK's localhost refers to the phone, not the PC.
+- Each turn has a time limit. If the other player leaves or stops choosing, **Claim the win** appears.
+- If the app closes during a battle, open it again within three hours and choose **Rejoin**.
+- **Official stats only** (Rules → Advanced rules) ignores base stats and types changed in the team builder.
 
-Run npm run accounts:test for temporary database and session tests, npm run pokemon:test for the battle and knockout tests, npm run moves:test for the rules of special moves, and npm run online:test for online battles between two players. None of them modifies real player data.
+In a browser, players find each other through the local server. Two tabs count as two players, which is handy for trying things out.
 
-### Rejoining an online battle
+## Saves and backup
 
-If the app or page closes during an online battle, open it again and choose Rejoin, or type the same room code under Online & friends. The battle continues from the same turn. The save stays on the device for three hours and needs the same game version, server address and account (or guest). Battles also carry on after the server restarts, as long as it keeps the same data directory.
+Teams, records and progress are kept only on the device. **More → Settings → Save a backup** writes them to one file, and
+**Restore a backup** reads it on another phone. Restoring replaces what is there. The new phone keeps its own player id.
 
-## Pokémon database
+## Run in a browser
 
-Select a Pokémon on Home to edit its slot. Browse Pokédex searches the 1,025 species and 326 alternate forms by name, number, type or generation. Tap a move to search its learnset. Swap slots with Move to, inspect type coverage and undo the last team edit. Default team restores Charizard, Sceptile, Swampert, Electivire, Sylveon and Lucario. Guests always begin with this lineup on launch, reload or sign-out. Guest edits are temporary. Choosing Default team while signed in saves the preset to the current account.
-
-Earlier Pokémon saves use their database IDs. When a pre-Pokémon slot is loaded, it is replaced with the Pokémon for that slot on the default team. No server database rewrite is required. The next signed-in edit stores the converted team.
-
-In a battle, move buttons show type effectiveness against the current opponent under Arena rules. Use the speed control or Skip animation to get to the next decision. Hard mode draws its rival team from stronger Pokémon. Both players need the same version for online play.
-
-The offline web and Android builds include the data in public/pokemon.js and the pictures in public/art/ (the web app downloads each picture only when it is shown). The Pokédex text, shiny pictures (art/s), held-item icons (art/items) and sharp artwork (art/hd) and sharp back views for your own Pokémon in battle (art/hdb) come from the same folder. The Downloads folder is only needed for reimporting. To refresh the pack after editing the database, run the following in the project folder. scripts/hd-art.js and scripts/hd-back.js shrink the pictures in a browser: open http://localhost:8099 (front) or http://localhost:8098 (back) and wait for "Done".
-
-```powershell
-npm run pokemon:import -- "C:\Users\CEPL\Downloads\pokemon-data"
-npm run pokemon:extras -- "C:\Users\CEPL\Downloads\pokemon-data"
-node scripts/hd-art.js
-node scripts/hd-back.js
-npm run pokemon:test
-npm run moves:test
-npm run items:test
-npm run android:apk
-```
-
-The importer uses species and variety rows, artwork, type effectiveness, ability and item records, move IDs, Showdown move definitions and random sets. It merges supported learnsets across games. Forms missing their own learnset inherit the base species pool. Smeargle uses sketchable moves. It never evaluates embedded TypeScript. Use matching builds on both sides for multiplayer.
-
-This is the Pokémon Rift rules engine. It uses simplified effects, pooled learnsets, preset EVs, freely editable stats and nine held items. Alternate forms are selectable directly. Profile-only abilities have no battle effect. Multi-hit attacks combine damage. Signature effects, conditional moves, transformations and eligibility rules can differ from the console games. The importer omits unsupported status and variable-power moves, Z-Moves and Max Moves. Four species have a single supported move. Back views use a mirrored front sprite when unavailable. Credits and source licenses appear at the bottom of the game.
-
-## Run the web app
+Needs Node 22.13 or newer.
 
 ```powershell
 npm install
 npm start
 ```
 
-Open http://localhost:8080. The server also prints a `Same Wi-Fi` address that phones
-and other computers on your network can open. The page can be installed as an app
-from the browser menu (Install app / Add to Home screen).
+Open http://localhost:8080. The server also prints a `Same Wi-Fi` address that phones and other computers can open.
 
-In the Android app, type that address under **Online & friends**. Without `http://` or `https://`
-in front, the game uses HTTP for this computer and home network addresses, and HTTPS for
-everything else. Type `https://` yourself if your home server has a certificate.
+`server/server.js` still contains an older account and room service (`/ws`, data in `data/`). The game no longer uses it. Never commit or
+publish the `data/` folder.
 
-## Play over the internet
+## Tests
 
-Friends on other networks need the server on a public address. The project is set up for
-[Railway](https://railway.com), and `Dockerfile` works on any host that runs containers.
-The host needs:
+```powershell
+npm test
+```
 
-- Permanent storage mounted at `/data`. Accounts are lost at every restart without it.
-- The variable `TRUST_PROXY=1`. Sign-in is refused without it. The host must set `X-Real-IP`
-  and `X-Forwarded-Proto` itself.
-- One copy of the server only. Rooms are kept in its memory.
+This runs everything side by side in about half a minute. Add names to run only some: `npm test ai modes`.
 
-`.railwayignore` and `.dockerignore` limit the upload to `server/`, `public/` and the files
-needed to build them. Accounts in `data/` on this PC are never uploaded.
+| Name | Checks |
+|---|---|
+| `pokemon`, `moves`, `items` | Data, battle rules, special moves, held items |
+| `ai` | The computer trainer's choices, its items, the "Official stats" rule |
+| `modes`, `tower` | Rift Run, Daily Rift, Draft, Rift Cup, replays, Rift Tower |
+| `online` | Battles between two players: lost packets, rejoining, claiming a win |
+| `settings` | Badges, titles, backup and restore, first-time guide |
+| `server`, `accounts` | The local server |
 
-Then everyone opens that address in a browser. In the Android app, open
-**Online & friends** and enter the same address in **Server address**.
-Everyone you play must use the same server.
+When the battle rules, or the rules sent with a challenge, change, raise the number in `BATTLE_VERSION` (`public/js/data.js`). Phones with different
+numbers don't battle each other. `RECORD_OK` next to it lists the versions whose saved battles still play back the same.
 
-## Build the Android APK
+## Build the Android app
 
-Needs JDK 17 and the Android SDK (platform 34, build-tools 34). On this PC the SDK is in
-`C:\Users\CEPL\Android\Sdk`, and `android/local.properties` already points there. Then:
+Needs JDK 17 and the Android SDK (platform 35). `android/local.properties` points to the SDK.
 
 ```powershell
 npm install
 npm run android:apk
 ```
 
-The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
-Copy it to a phone and open it to install (allow installs from this source when asked).
+The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. For a new version, raise `versionCode` and `versionName` in
+`android/app/build.gradle`, the version in `public/index.html`, and `CACHE` in `public/sw.js`.
 
-After changing anything in `public/`, run `npm run android:sync` (or `android:apk`) again.
+Release builds are signed with `android/keystore/`, which is deliberately not in git. **Keep a copy of that folder somewhere else.** Without it,
+an installed release can never be updated.
 
-## Other scripts
+Google Play asks for Android 16 (API level 36) for new apps and updates since 31 August 2026. The project targets 35. Moving to 36 needs SDK
+platform 36 and a newer Android Gradle Plugin (8.9 or later).
 
-- `npm run icons`: redraws the app icons into `public/` and the Android project.
+## Updating the Pokémon data
+
+`public/pokemon.js`, `public/pokedex.js` and `public/art/` are made from a data pack that is not in the project:
+
+```powershell
+npm run pokemon:import -- "C:\path\to\pokemon-data"
+npm run pokemon:extras -- "C:\path\to\pokemon-data"
+node scripts/hd-art.js
+node scripts/hd-back.js
+npm test
+```
+
+`hd-art.js` and `hd-back.js` shrink pictures in a browser: open the address they print and leave the page open until it finishes.
+`npm run icons` redraws the app icons.
+
+## Rights
+
+Pokémon names, characters and artwork belong to Nintendo, Creatures Inc. and GAME FREAK inc. This is an unofficial fan project, not
+connected to or approved by them. It is fine to keep for yourself, but publishing it (an app store, a public website) could lead to a takedown.
+A public version would need original creatures, names and pictures.

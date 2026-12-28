@@ -120,10 +120,16 @@ if(document.addEventListener)(()=>{let t=null,fired=false,sx=0,sy=0;const tile=e
 })();
 const tchip=t=>`<span class="chip type" style="--type:${TC[t]}">${TY[t]}</span>`;
 
-function render(){navOn();document.body.dataset.view=view;const a=$('#app');
+// Drawing a page again replaces every button, so the one that had the keyboard focus is found again by its id or data. On a new page
+// the focus moves to the page itself: the next Tab starts at its top.
+function focusKey(){const e=document.activeElement,a=$('#app');if(!e||e===a||!a?.contains?.(e))return null;const k=e.id?'#'+CSS.escape(e.id):e.dataset&&Object.keys(e.dataset).length?e.tagName.toLowerCase()+[...e.attributes].filter(x=>x.name.startsWith('data-')).map(x=>`[${x.name}="${CSS.escape(x.value)}"]`).join(''):'';let s=null;try{s=e.selectionStart}catch{}return{k,s}}
+let focusPage='';
+function focusBack(f){const page=view+(view==='more'?':'+MORE.page:''),same=page===focusPage;focusPage=page;if(!f)return;const a=$('#app'),e=same&&f.k?a.querySelector(f.k):null;
+ if(e&&!e.disabled){e.focus({preventScroll:true});if(f.s!=null)try{e.setSelectionRange(f.s,f.s)}catch{}}else a.focus?.({preventScroll:true})}
+function render(){const fk=focusKey();navOn();document.body.dataset.view=view;const a=$('#app');
  if(view==='account')a.innerHTML=accountView();else if(view==='home')a.innerHTML=homeV();else if(view==='team')a.innerHTML=teamV();else if(view==='rules')a.innerHTML=rulesV();else if(view==='online')a.innerHTML=onlineV();else if(view==='battle')a.innerHTML=battleV();else if(view==='result')a.innerHTML=resultV();else if(view==='profile')a.innerHTML=profileV();else if(view==='dex')a.innerHTML=dexV();else if(view==='more')a.innerHTML=moreV();
 
- bind();updateStatus()}
+ bind();updateStatus();focusBack(fk);if(typeof musicSync==='function')musicSync()}
 
 const FEATURE_ART='img/feature.png';
 // The big picture on the home screen: the player's profile Pokémon.
@@ -131,6 +137,7 @@ function mascot(){const pid=typeof myLead==='function'?myLead():0,id=dexIndex.ge
  if(id==null||!DEX_EXTRA_OK()||!DEX_EXTRA.hd?.[pid])return `<img class="mascot" alt="" src="${FEATURE_ART}">`;
  return `<img class="mascot hdMascot" alt="${esc(SP[id].n)}" src="${artSrc({sp:id,shiny:myLeadShiny()},false,true)}">`}
 const iconPaths={
+ gear:'M12 8.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4M10.3 3h3.4l.5 2.6 1.9 1.1 2.5-.9 1.7 3-2 1.7v2.2l2 1.7-1.7 3-2.5-.9-1.9 1.1-.5 2.6h-3.4l-.5-2.6-1.9-1.1-2.5.9-1.7-3 2-1.7v-2.2l-2-1.7 1.7-3 2.5.9 1.9-1.1Z',down:'M12 4v11M7 11l5 5 5-5M5 20h14',
  flag:'M5 21V4M5 4h12l-2.5 4.5L17 13H5',trash:'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',swap:'M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7',warn:'M12 4 2.5 20h19L12 4zM12 10v4.5M12 17.5v.5',copy:'M9 9h11v11H9zM5 15H4V4h11v1',trophy:'M8 4h8v5a4 4 0 0 1-8 0ZM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M10 17h4v4h-4Z',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2',ball:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M3 12h6M15 12h6M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',bag:'M5 9h14l-1.2 11H6.2L5 9zM9 9V7a3 3 0 0 1 6 0v2M9.5 13.5h5',arena:'M3 20l6-10 4.5 6.5L16 13l5 7H3zM17.5 8.5a2 2 0 1 0 0-.01',
  close:'M6 6l12 12M18 6 6 18',
  filter:'M4 5h16l-6.2 7.6V19l-3.6 2v-8.4Z',grid:'M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z',list:'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',sort:'M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5',plus:'M12 5v14M5 12h14',
@@ -225,6 +232,7 @@ function homeV(){
  const live=B?.live,s=typeof myStats==='function'?myStats():null,pr=s?.practice,rec=[];
  if(pr&&pr.w+pr.l+pr.d)rec.push(`<span title="Against the computer">${icon('swords')}<b>${pr.w}–${pr.l}</b></span>`);
  if(s&&s.played)rec.push(`<span title="Against players nearby">${icon('friends')}<b>${s.wins}–${s.losses}</b></span>`);
+ if(typeof myTitle==='function'&&myTitle())rec.unshift(`<span class="titleTag" title="Your title">${esc(titleOf(myTitle()))}</span>`);
  const real=Math.max(1,battleTeam().length),fmt=`${FMT[Math.min(cfg.fmt,real)]} · ${real}v${real} · ${{easy:'Easy',normal:'Normal',hard:'Hard'}[cfg.diff]||''}`;
  const where=live?`${esc(B.S.sides[B.me].name)} vs ${esc(B.S.sides[1-B.me].name)}`:esc(FIELDS[cfg.start].n);
  return `<div class="hm">
@@ -507,7 +515,7 @@ function rulesV(){
  <div class="rulesLayout" id="rulesLayout" data-tab="${rTab}"><div class="rulesCol">
  <section class="card rCard rBattle">${head('swords','Battle')}
   <div class="rSegs">${segControl('Format','fmt',[[1,'Single'],[2,'Double'],[3,'Triple']])}${segControl('Difficulty','diff',[['easy','Easy'],['normal','Normal'],['hard','Hard']])}${segControl('Team size','size',[1,2,3,4,5,6].map(n=>[n,n]))}${segControl('Level','lvl',lv.map(n=>[n,n]))}${segControl('Playback','speed',[[1.6,'Slow'],[1,'Normal'],[.5,'Fast'],[.15,'Instant']])}${segControl('Commentary','narr',[['full','Full'],['short','Facts'],['off','Off']])}</div>
-  <div class="ruleGroup feelRules"><span class="segLabel">This device</span><label class="ruleRow"><span><b>Hit sounds</b></span><input type="checkbox" class="switch" data-feel="sound" ${FEEL.sound?'checked':''}></label><label class="ruleRow"><span><b>Vibration</b><small>Critical hits &amp; knockouts</small></span><input type="checkbox" class="switch" data-feel="buzz" ${FEEL.buzz?'checked':''}></label></div></section>
+  <div class="ruleGroup feelRules"><span class="segLabel">This device</span><label class="ruleRow"><span><b>Hit sounds</b></span><input type="checkbox" class="switch" data-feel="sound" ${FEEL.sound?'checked':''}></label><label class="ruleRow"><span><b>Vibration</b><small>Critical hits &amp; knockouts</small></span><input type="checkbox" class="switch" data-feel="buzz" ${FEEL.buzz?'checked':''}></label><button type="button" class="setLink" id="rSettings">${icon('gear')} Volume, music and text size</button></div></section>
  <section class="card rCard rAllow">${head('ball','Allowed Pokémon','Off ones sit out')}${groupSwitches(cfg.ban,'data-ban')}${cfg.ban.length?`<div class="allowFoot"><span class="sm"><b>${cfg.ban.length}</b> switched off</span><button type="button" id="banAll">Allow all</button></div>`:''}</section>
  <section class="card rCard rNames">${head('friends','Trainers')}
   <div class="form rForm two"><label>Your trainer name<input data-c="me" maxlength="16" value="${cfg.me===DEF_CFG.me?'':esc(cfg.me)}" placeholder="${esc(typeof guestLabel==='function'?guestLabel():cfg.me)}"></label><label>Rival's name<input data-c="rival" maxlength="16" value="${esc(cfg.rival)}"></label></div></section>
@@ -776,10 +784,10 @@ function battleLog(){const turns=(B.story||[]).filter(t=>t.n).length;
 // Tabs in a window stay just under its pinned title while the window scrolls.
 function stickTabs(sel){const hd=$('#modalc .sheetHead'),tb=$(sel);if(hd&&tb&&getComputedStyle(hd).position==='sticky')tb.style.top=Math.round(hd.offsetHeight+(parseFloat(getComputedStyle(hd).top)||0)-1)+'px'}
 // Phones hide the site menu during a battle, so leaving and forfeiting live here.
-function battleMenu(){const ai=B.ai,live=B.live;modal(`<h2>${live?'Paused':'Battle over'}</h2><div class="menuList"><button class="pri" id="mclose">${live?'Keep battling':'Close'}</button>
+function battleMenu(){const ai=B.ai,live=B.live;modal(`<h2>${!live?'Battle over':B.online?'Battle menu':'Paused'}</h2><div class="menuList"><button class="pri" id="mclose">${live?'Keep battling':'Close'}</button>
  ${ai||!live?`<button id="mHome">Go to Home${live?'<small>Your battle waits for you there</small>':''}</button>`:''}<button id="mLog">Battle log</button>${live?'<button id="mFF" class="danger">Forfeit</button>':''}</div>
- <div class="feelRow"><button type="button" class="feelBtn${FEEL.sound?' on':''}" id="mSnd" aria-pressed="${FEEL.sound}">${FEEL.sound?'🔊':'🔇'}<span>Sound</span></button><button type="button" class="feelBtn${FEEL.buzz?' on':''}" id="mBuzz" aria-pressed="${FEEL.buzz}">📳<span>Vibration</span></button></div>`,()=>{
- const fb=(id,k)=>{const b=$(id);b.onclick=()=>{feelSet(k,!FEEL[k]);b.classList.toggle('on',FEEL[k]);b.setAttribute('aria-pressed',FEEL[k]);if(k==='sound')b.firstChild.textContent=FEEL.sound?'🔊':'🔇';else if(FEEL.buzz)feelBuzz(40)}};fb('#mSnd','sound');fb('#mBuzz','buzz');
+ <div class="feelRow"><button type="button" class="feelBtn${FEEL.sound?' on':''}" id="mSnd" aria-pressed="${FEEL.sound}">${FEEL.sound?'🔊':'🔇'}<span>Sound</span></button><button type="button" class="feelBtn${MUSIC.on?' on':''}" id="mMus" aria-pressed="${MUSIC.on}">🎵<span>Music</span></button><button type="button" class="feelBtn${FEEL.buzz?' on':''}" id="mBuzz" aria-pressed="${FEEL.buzz}">📳<span>Vibration</span></button></div>`,()=>{
+ const fb=(id,k)=>{const b=$(id);b.onclick=()=>{feelSet(k,!FEEL[k]);b.classList.toggle('on',FEEL[k]);b.setAttribute('aria-pressed',FEEL[k]);if(k==='sound')b.firstChild.textContent=FEEL.sound?'🔊':'🔇';else if(FEEL.buzz)feelBuzz(40)}};fb('#mSnd','sound');fb('#mBuzz','buzz');$('#mMus').onclick=()=>{musicSet(!MUSIC.on);$('#mMus').classList.toggle('on',MUSIC.on);$('#mMus').setAttribute('aria-pressed',MUSIC.on)};
  $('#mLog').onclick=battleLog;if($('#mHome'))$('#mHome').onclick=()=>{closeModal();go('home')};if($('#mFF'))$('#mFF').onclick=askForfeit})}
 function syncView(){const S=B.S,old=B.V;B.V={on:S.sides.map(x=>[...x.on]),hp:S.sides.map(x=>x.team.map(m=>m.hp)),st:S.sides.map(x=>x.team.map(m=>m.status)),field:S.field,weather:S.weather.k,terrain:S.terrain.k,seen:old?old.seen:[[],[]],
  rift:S.surge?.k||'',semi:{},hide:{},look:{},sub:{},fx:{},notes:[[S.surge?.left,RIFTS[S.surge?.k]?.[0]],[S.room,'Trick Room'],[S.grav,'Gravity'],[S.magic,'Magic Room'],[S.wonder,'Wonder Room']].filter(x=>x[0]).map(([n,t])=>[`${t} · ${n}`,t]).concat([B.me,1-B.me].flatMap(s=>coming(S,s).map(([n,v,t])=>[`${n} ${v} ${s===B.me?'your':'their'} side ${t}`.replace('true your','true on your').replace('true their','true on their'),`${n} → ${s===B.me?'you':'foe'}: ${t}`])))};
@@ -857,7 +865,7 @@ function announceAI(){const S=B.S,me=B.me;const el=$('#announce');if(el)el.inner
  if(!S.need[me]||B.sent)return caption('Waiting for your opponent…');
  if(B.skipped&&S.phase==='choose'){const last=(B.story?.at(-1)?.rows||[]).filter(r=>r.k==='act'||r.k==='faint').slice(-2).map(r=>r.k==='faint'?`${whoName(r.s,r.name)} fainted`:`${whoName(r.s,r.name)} used <b>${esc(r.mv)}</b>`).join(' · ');if(last)return caption(last,'Choose your move below')}
  // At the start the panel below already asks for the leads, so the caption sets the scene instead.
- caption(S.phase==='lead'?`${FMT[S.n].replace(/^./,c=>c.toUpperCase())} battle · ${S.sides[me].team.length} vs ${S.sides[1-me].team.length} · <b>${esc(FIELDS[S.field]?.n||'')}</b>`:S.phase==='replace'?(S.wait?.kind==='revive'?'Choose who comes back to battle below':'Choose your next Pokémon below'):'Choose your move below')}
+ caption(S.phase==='lead'?`${FMT[S.n].replace(/^./,c=>c.toUpperCase())} battle · ${S.sides[me].team.length} vs ${S.sides[1-me].team.length} · <b>${esc(FIELDS[S.field]?.n||'')}</b>`:S.phase==='replace'?(S.wait?.kind==='revive'?'Choose who comes back to battle below':'Choose your next Pokémon below'):S.turn<=2&&myBattles().length<3?'Choose your move below. Hold a move to read what it does':'Choose your move below')}
 // The trainer's choices for this turn, one slot at a time in double and triple battles.
 function draft(){const S=B.S;if(!B.draft||B.draft.d!==S.d)B.draft={d:S.d,a:[],k:0};return B.draft}
 function draftSlots(){const S=B.S,me=B.me;
@@ -940,14 +948,18 @@ function bagPick(p){const S=B.S,me=B.me,sd=S.sides[me],used=(B.draft?.a||[]).fil
    ()=>document.querySelectorAll('[data-on]').forEach(c=>c.onclick=()=>{closeAllModals();pickSlot({k:'item',id,on:+c.dataset.on})}))}finally{MPEEK=false}}))}
 // A details window opened from a hold over another window (MPEEK) keeps that window underneath: closing it brings the first one back as it was.
 const MSTACK=[];let MPEEK=false;
-function modal(h,after){const mc=$('#modalc');if(MPEEK&&$('#modal')?.classList.contains('on')&&mc.firstChild){const fr=document.createDocumentFragment();while(mc.firstChild)fr.append(mc.firstChild);MSTACK.push({fr,key:mc.onkeydown,top:mc.scrollTop,label:mc.getAttribute('aria-label')});mc.onkeydown=null}else if(!MPEEK)MSTACK.length=0;mc.innerHTML=h;delete mc.dataset.rate;mc.setAttribute('aria-label',mc.querySelector('h2,h3')?.textContent.trim()||'Window');$('#modal').classList.add('on');$('#modalc').scrollTop=0;const c=$('#mclose');if(c)c.onclick=closeModal;after&&after()}
+function modal(h,after){const mc=$('#modalc');if(MPEEK&&$('#modal')?.classList.contains('on')&&mc.firstChild){const fr=document.createDocumentFragment();while(mc.firstChild)fr.append(mc.firstChild);MSTACK.push({fr,key:mc.onkeydown,top:mc.scrollTop,label:mc.getAttribute('aria-label')});mc.onkeydown=null}else if(!MPEEK)MSTACK.length=0;mc.innerHTML=h;delete mc.dataset.rate;mc.setAttribute('aria-label',mc.querySelector('h2,h3')?.textContent.trim()||'Window');if(!$('#modal').classList.contains('on'))MRET={e:document.activeElement,k:focusKey()};$('#modal').classList.add('on');modalInert(true);$('#modalc').scrollTop=0;const c=$('#mclose');if(c)c.onclick=closeModal;after&&after();if(mc.contains&&!mc.contains(document.activeElement))mc.focus({preventScroll:true})}
+// While a window is open the page behind it can't be reached with Tab or a screen reader. Closing it gives the focus back to what opened it.
+let MRET=null;
+function modalInert(on){for(const e of[$('#app'),document.querySelector('nav')])if(e)e.inert=on}
+function modalRefocus(){const r=MRET;MRET=null;if(!r?.e||typeof document.contains!=='function')return;const e=document.contains(r.e)&&r.e!==document.body?r.e:r.k?.k?$('#app').querySelector(r.k.k):null;if(e)e.focus({preventScroll:true})}
 function closeAllModals(){MSTACK.length=0;closeModal()}
-function closeModal(){const prev=MSTACK.pop(),mc=$('#modalc');if(prev){mc.innerHTML='';mc.append(prev.fr);mc.onkeydown=prev.key;mc.setAttribute('aria-label',prev.label);mc.scrollTop=prev.top;return}$('#modal').classList.remove('on');$('#modalc').innerHTML='';$('#modalc').onkeydown=null}
+function closeModal(){const prev=MSTACK.pop(),mc=$('#modalc');if(prev){mc.innerHTML='';mc.append(prev.fr);mc.onkeydown=prev.key;mc.setAttribute('aria-label',prev.label);mc.scrollTop=prev.top;return}$('#modal').classList.remove('on');$('#modalc').innerHTML='';$('#modalc').onkeydown=null;modalInert(false);modalRefocus()}
 // A yes/no question in the game's own dialog. Closing the dialog any other way counts as no.
 function askYesNo(title,text,yes='OK',yesClass='pri'){
  return new Promise(res=>{let done=false;const end=v=>{if(done)return;done=true;res(v)};
   modal(`<h3>${esc(title)}</h3>${text?`<p class="mute">${esc(text)}</p>`:''}<div class="row askRow"><button id="askNo">Cancel</button><button class="${yesClass}" id="askYes">${esc(yes)}</button></div>`,()=>{
-   $('#askYes').onclick=()=>{end(true);closeModal()};$('#askNo').onclick=()=>{end(false);closeModal()};$('#askYes').focus();
+   $('#askYes').onclick=()=>{end(true);closeModal()};$('#askNo').onclick=()=>{end(false);closeModal()};$(yesClass==='danger'?'#askNo':'#askYes').focus();
    const m=$('#modal'),watch=new MutationObserver(()=>{if(!m.classList.contains('on')||!$('#askYes')){watch.disconnect();end(false)}});watch.observe(m,{attributes:true,childList:true,subtree:true});
   });
  });
@@ -1150,7 +1162,7 @@ function bind(){document.querySelectorAll('[data-go2]').forEach(b=>b.onclick=()=
  document.querySelectorAll('[data-rate]').forEach(b=>b.onclick=()=>{const[s,i]=b.dataset.rate.split(':');if(B?.S)rateSheet(B.S,+s,i==null?null:+i)});
  if(view==='team')bindTeam();if(view==='home'){bindHome();bindModeTiles()}
  if(view==='rules'){document.querySelectorAll('[data-seg]').forEach(e=>e.onclick=()=>{const k=e.dataset.seg,v=['diff','narr'].includes(k)?e.dataset.v:+e.dataset.v;cfg[k]=v;fmtFit(k);if(k==='bag'&&v&&!Object.keys(cfg.kit||{}).length)cfg.kit=null;save();render()});
-  bindRuleInputs(document);$('#rAdvOpen').onclick=advRules;document.querySelectorAll('[data-feel]').forEach(e=>e.onchange=()=>{feelSet(e.dataset.feel,e.checked);if(e.dataset.feel==='buzz'&&e.checked)feelBuzz(40)});
+  bindRuleInputs(document);$('#rAdvOpen').onclick=advRules;$('#rSettings').onclick=()=>openMode('settings');document.querySelectorAll('[data-feel]').forEach(e=>e.onchange=()=>{feelSet(e.dataset.feel,e.checked);if(e.dataset.feel==='buzz'&&e.checked)feelBuzz(40)});
   document.querySelectorAll('[data-rtab]').forEach(b=>b.onclick=()=>{rTab=b.dataset.rtab;$('#rulesLayout').dataset.tab=rTab;document.querySelectorAll('[data-rtab]').forEach(x=>x.setAttribute('aria-selected',x===b));window.scrollTo(0,0)});
   const fold=$('#kitFold');if(fold)fold.onclick=()=>{kitOpen=!kitOpen;render();$('#kitFold').focus()};
   document.querySelectorAll('[data-kit]').forEach(e=>e.onclick=()=>{const id=e.dataset.kit,less=e.previousElementSibling==null;cfg.kit=cleanBag({...cleanBag(cfg.kit||BAG_KIT,cfg.bag),[id]:+e.dataset.n},cfg.bag);save();render();

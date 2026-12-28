@@ -1,13 +1,19 @@
 package com.pokemonrift.game;
 
+import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.net.wifi.WifiManager;
+import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
@@ -114,6 +120,44 @@ public class NearbyPlugin extends Plugin {
         });
     }
 
+    /** Saves a text file (the game's backup) where the player chooses. Resolves with saved: false when they step back. */
+    @PluginMethod
+    public void saveFile(PluginCall call) {
+        if (call.getString("text") == null) {
+            call.reject("Nothing to save");
+            return;
+        }
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/json");
+        i.putExtra(Intent.EXTRA_TITLE, call.getString("name", "pokemon-rift-backup.json"));
+        try {
+            startActivityForResult(call, i, "fileChosen");
+        } catch (Exception e) {
+            call.reject("This phone has no app for saving files");
+        }
+    }
+
+    @ActivityCallback
+    private void fileChosen(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        Uri to = result.getData() == null ? null : result.getData().getData();
+        JSObject r = new JSObject();
+        if (result.getResultCode() != Activity.RESULT_OK || to == null) {
+            r.put("saved", false);
+            call.resolve(r);
+            return;
+        }
+        try (OutputStream o = getContext().getContentResolver().openOutputStream(to, "wt")) {
+            if (o == null) throw new IOException("No access");
+            o.write(call.getString("text", "").getBytes(StandardCharsets.UTF_8));
+            r.put("saved", true);
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("The file could not be written: " + e.getMessage());
+        }
+    }
+
     /** The broadcast address of each Wi-Fi or hotspot network. Mobile data has none, so it is left out. */
     private List<InetAddress> broadcasts() throws IOException {
         Set<InetAddress> list = new LinkedHashSet<>();
@@ -129,11 +173,14 @@ public class NearbyPlugin extends Plugin {
     @Override
     protected void handleOnPause() {
         paused = true;
+        // Listening to the whole network keeps the Wi-Fi chip awake, so it stops while the game is in the background.
+        if (lock != null && lock.isHeld()) lock.release();
     }
 
     @Override
     protected void handleOnResume() {
         paused = false;
+        if (lock != null && !lock.isHeld()) lock.acquire();
     }
 
     @Override

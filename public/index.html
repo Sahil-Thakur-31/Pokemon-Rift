@@ -15,7 +15,7 @@
 <body>
 <div id="boot" aria-hidden="true"><img src="img/logo.svg" width="64" height="64" alt="">
  <span class="bootName">POKÉMON <b>RIFT</b></span>
- <span class="bootVer">v1.11.14</span>
+ <span class="bootVer">v1.12.0</span>
  <span class="bootDots"><i></i><i></i><i></i></span>
  <span class="bootBy">Made by Sahil Thakur</span>
 </div>
@@ -31,8 +31,8 @@
   <button id="moreBtn" data-go="more" aria-label="More tools" title="More tools"><svg class="tabIco" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><circle cx="16.75" cy="16.75" r="3.4"/></svg><span>More</span></button>
   <button id="accountBtn" data-go="account" aria-label="My profile" title="My profile"></button>
 </nav>
-<div class="wrap" id="app"></div>
-<div class="modal" id="modal"><div class="card" role="dialog" aria-modal="true" aria-label="Arena dialog" id="modalc"></div></div>
+<div class="wrap" id="app" tabindex="-1"></div>
+<div class="modal" id="modal"><div class="card" role="dialog" aria-modal="true" aria-label="Arena dialog" id="modalc" tabindex="-1"></div></div>
 <script src="pokemon.js"></script>
 <script src="pokedex.js"></script>
 <script src="levelup.js"></script>
@@ -60,6 +60,8 @@
 <script src="js/cup.js"></script>
 <script src="js/online.js"></script>
 <script src="js/teams.js"></script>
+<script src="js/badges.js"></script>
+<script src="js/settings.js"></script>
 <script src="js/main.js"></script>
 <footer class="wrap sm mute"><details><summary>Data sources and credits</summary><pre class="credits">Pokémon Rift uses the supplied Pokémon database. Pokémon and Pokémon character names are trademarks of Nintendo. Artwork remains the property of its respective owners.
 

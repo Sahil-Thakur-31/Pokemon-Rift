@@ -104,6 +104,6 @@ function rqClick(t){const d=t.dataset;
  if(d.rqgo){Object.assign(RQZ,{i:0,score:0,streak:0,top:0,pick:null,log:[],newBest:false,q:rqMake()});return true}
  if(d.rq!=null&&RQZ.q&&RQZ.pick==null){const q=RQZ.q;RQZ.pick=+d.rq;const ok=RQZ.pick===q.right;RQZ.score+=ok;RQZ.streak=ok?RQZ.streak+1:0;RQZ.top=Math.max(RQZ.top,RQZ.streak);
   RQZ.log.push({ok,t:rqLogText(q)});if(typeof feelTap==='function')feelTap(ok);return true}
- if(d.rqnext){RQZ.i++;RQZ.pick=null;if(RQZ.i<RQZ.n)RQZ.q=rqMake();else{const b=rqBest();RQZ.newBest=RQZ.score>b.best;ls.set('riftquiz',{best:Math.max(b.best,RQZ.score),plays:b.plays+1,streak:Math.max(b.streak,RQZ.top)})}return true}
+ if(d.rqnext){RQZ.i++;RQZ.pick=null;if(RQZ.i<RQZ.n)RQZ.q=rqMake();else{const b=rqBest();RQZ.newBest=RQZ.score>b.best;ls.set('riftquiz',{best:Math.max(b.best,RQZ.score),plays:b.plays+1,streak:Math.max(b.streak,RQZ.top)});bdgCheck()}return true}
  return false}
 function bindRiftQuiz(){const root=$('#app .rqPage');if(root)root.onclick=e=>{const t=e.target.closest('[data-rq],[data-rqgo],[data-rqnext]');if(t&&rqClick(t)){render();if(t.dataset.rqgo||t.dataset.rqnext)window.scrollTo(0,0)}}}

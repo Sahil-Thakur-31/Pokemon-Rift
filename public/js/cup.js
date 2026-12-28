@@ -68,7 +68,7 @@ function cupLobby(){cupRestore();if(CUP.host)cupHostTick();const c=cupMine();
  if(x&&CUP.asked!==key&&!B?.live&&(!NET.game||NET.game.started&&NET.game.code!==cupCode(c,x.r,x.m))&&view!=='result'){CUP.asked=key;const op=c.pl[x.me===x.a?x.b:x.a]?.[1]||'your opponent',drew=CUP.drew===key;
   modal(`<h3>${icon('cup')} ${drew?'Draw: play it again':'Cup match ready'}</h3><p>${cupRound(c,x.r)} against <b>${esc(op)}</b>.</p><div class="teamListTools"><button type="button" class="pri" id="cupGo">${icon('swords')}<span>Battle</span></button><button type="button" id="mclose">Later</button></div>`,()=>{$('#cupGo').onclick=()=>{closeAllModals();cupPlay()}})}
  if(c.st==='done'&&c.ch!=null&&CUP.seen!==c.id){CUP.seen=c.id;const champ=c.pl[c.ch];
-  if(champ?.[0]===PEER){const t=myTrophies();if(!t.some(x=>x.id===c.id)){t.push({id:c.id,at:Date.now(),n:c.pl.length,by:c.nm});ls.set('trophies',t.slice(-50));lobbyPresence()}
+  if(champ?.[0]===PEER){const t=myTrophies();if(!t.some(x=>x.id===c.id)){t.push({id:c.id,at:Date.now(),n:c.pl.length,by:c.nm});ls.set('trophies',t.slice(-50));lobbyPresence();bdgCheck()}
    modal(`<div class="cupWin">${icon('trophy')}</div><h3>You won the Rift Cup!</h3><p>Champion of ${c.pl.length} trainers. The trophy is on your profile.</p><button id="mclose" class="pri">Yes!</button>`)}}
  cupRefresh()}
 function cupRefresh(){if(view!=='more'||MORE.page!=='cup')return;const c=cupMine(),sig=JSON.stringify([CUP.id,c?.st,c?.pl,c?.rd,cupsNearby().map(x=>[x.id,x.pl.length,x.st]),NET.status]);if(sig!==CUP.sig){CUP.sig=sig;render()}}

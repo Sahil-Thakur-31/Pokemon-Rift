@@ -2,7 +2,9 @@
 // The More button opens tiles; each tile is a tool with its own page (MORE.page). Back from a tool returns to the tiles.
 const MORE={page:null};
 // Game modes with their own page under More: [view, bind] function names (each in its own file).
-const MORE_MODES={rivals:['rivalsV','bindRivals'],run:['runV','bindRun'],tower:['towerV','bindTower'],daily:['dailyV','bindDaily'],draft:['draftV','bindDraft'],cup:['cupV','bindCup'],quiz:['riftQuizV','bindRiftQuiz']};
+const MORE_MODES={rivals:['rivalsV','bindRivals'],run:['runV','bindRun'],tower:['towerV','bindTower'],daily:['dailyV','bindDaily'],draft:['draftV','bindDraft'],cup:['cupV','bindCup'],quiz:['riftQuizV','bindRiftQuiz'],badges:['badgesV','bindBadges'],settings:['settingsV','bindSettings']};
+// Pages that belong to the More tiles: Back returns to the tiles when they were opened from there.
+const MORE_TOOLS=new Set(['badges','settings']);
 const modeFn=(p,k)=>{const f=MORE_MODES[p]&&globalThis[MORE_MODES[p][k]];return typeof f==='function'?f:null};
 function moreV(){const f=modeFn(MORE.page,0);return f?f():MORE.page==='types'?typesV():MORE.page==='team'?tcV():hubV()}
 function bindMore(){document.querySelectorAll('#app [data-more]').forEach(b=>b.onclick=()=>moreOpen(b.dataset.more||null));bindModeTiles();
@@ -17,13 +19,15 @@ const moreBack=()=>{const t=NAV.at(-1);return t&&t.v!=='more'?modeBack():`<butto
 // Game modes open from Home (or Friends): their Back returns there.
 const modeBackTo=()=>{const t=NAV.at(-1);return t&&t.v!=='more'&&t.v!=='battle'&&t.v!=='result'?t.v:'home'};
 const modeBack=()=>`<button type="button" class="dxKicker moreBack" data-mback="">${icon('back')}${{home:'Home',online:'Friends',account:'Profile',profile:'Profile',team:'Team',rules:'Rules',dex:'Pokédex'}[modeBackTo()]||'Home'}</button>`;
-function modeLeave(){if(MORE.page==='cup'&&typeof CUP!=='undefined'&&CUP.view&&!CUP.id&&!CUP.host){CUP.view=null;render();return}const to=modeBackTo();if(NAV.at(-1)?.v===to)NAV.pop();MORE.page=null;go(to,true);window.scrollTo(0,0)}
-function hubV(){const A=tcAnalyse(tcMembers('mine'));
+function modeLeave(){if(MORE_TOOLS.has(MORE.page)&&NAV.at(-1)?.v==='more'){moreOpen(null);return}if(MORE.page==='cup'&&typeof CUP!=='undefined'&&CUP.view&&!CUP.id&&!CUP.host){CUP.view=null;render();return}const to=modeBackTo();if(NAV.at(-1)?.v===to)NAV.pop();MORE.page=null;go(to,true);window.scrollTo(0,0)}
+function hubV(){const A=tcAnalyse(tcMembers('mine')),got=Object.keys(bdgGet().got).filter(k=>BADGES.some(x=>x[0]===k)).length;
  const art=[9,1,2,3,4,5,6,7,8,10,11,12,13,14,15,16,17,0].map(t=>`<i style="--type:${TC[t]}">${TY[t].slice(0,3)}</i>`).join('');
  return `<div class="morePage"><div class="tgHead"><div><span class="dxKicker">Tools</span><h2>More</h2></div></div>
  <div class="hubGrid">
   <button type="button" class="hubTile" data-more="types"><span class="hubArt hubTypes" aria-hidden="true">${art}</span><span class="hubTxt"><b>Type dictionary</b><small>Matchups, chart, type pairs and coverage</small></span>${icon('arrow')}</button>
   <button type="button" class="hubTile" data-more="team"><span class="hubArt hubTeam" aria-hidden="true">${team.slice(0,6).map(b=>sprite(b,false)).join('')}</span><span class="hubTxt"><b>Team coverage</b><small>${A?`${A.sePct}% coverage · ${A.holes.length?A.holes.length+' weak spot'+(A.holes.length===1?'':'s'):'no weak spots'}`:'Weak spots, threats and picks'}</small></span>${icon('arrow')}</button>
+  <button type="button" class="hubTile" data-more="badges"><span class="hubArt hubIco" aria-hidden="true">${icon('trophy')}</span><span class="hubTxt"><b>Badges</b><small>${got} of ${BADGES.length} earned · unlock trainer titles</small></span>${icon('arrow')}</button>
+  <button type="button" class="hubTile" data-more="settings"><span class="hubArt hubIco" aria-hidden="true">${icon('gear')}</span><span class="hubTxt"><b>Settings</b><small>Sound, music, text size, backup and help</small></span>${icon('arrow')}</button>
  </div></div>`}
 
 // ---------- Team coverage ----------

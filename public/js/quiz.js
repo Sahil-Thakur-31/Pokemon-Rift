@@ -48,5 +48,5 @@ function quizClick(t){const d=t.dataset;
  if(d.qz!=null&&QZ.q&&QZ.pick==null){const q=QZ.q;QZ.pick=+d.qz;const ok=QZ.pick===q.right;QZ.score+=ok;QZ.streak=ok?QZ.streak+1:0;QZ.top=Math.max(QZ.top,QZ.streak);
   QZ.log.push({ok,t:q.k==='resist'?`${TY[q.a]} vs ${esc(SP[q.opts[q.right]].n)}`:q.k==='beat'?`${TY[q.opts[q.right]]} vs ${esc(SP[q.s].n)}`:`${TY[q.a]} vs ${esc(SP[q.s].n)}: ${qzX(q.opts[q.right])}`});
   if(typeof feelTap==='function')feelTap(ok);return true}
- if(d.qznext){QZ.i++;QZ.pick=null;if(QZ.i<QZ.n)QZ.q=qzMake();else{const b=qzBest();QZ.newBest=QZ.score>b.best;ls.set('quiz',{best:Math.max(b.best,QZ.score),plays:b.plays+1,streak:Math.max(b.streak,QZ.top)})}return true}
+ if(d.qznext){QZ.i++;QZ.pick=null;if(QZ.i<QZ.n)QZ.q=qzMake();else{const b=qzBest();QZ.newBest=QZ.score>b.best;ls.set('quiz',{best:Math.max(b.best,QZ.score),plays:b.plays+1,streak:Math.max(b.streak,QZ.top)});bdgCheck()}return true}
  return false}

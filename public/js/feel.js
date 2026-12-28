@@ -1,8 +1,11 @@
 // Pokémon Rift: feel. A hit sound for each type, made on the spot with the Web Audio API (no sound files),
 // and a buzz on critical hits and knockouts. Sound is off unless switched on (Rules → Battle, or the battle menu); the buzz is on.
-const FEEL={sound:ls.get('feelSound2',false)===true,buzz:ls.get('feelBuzz',true)!==false,ac:null,noise:null};
+const FEEL={sound:ls.get('feelSound2',false)===true,buzz:ls.get('feelBuzz',true)!==false,vol:clamp(+ls.get('feelVol',80)||0,0,100),ac:null,noise:null};
 function feelSet(k,v){FEEL[k]=!!v;ls.set(k==='sound'?'feelSound2':'feelBuzz',!!v);if(k==='sound'&&v)feelHit(0,false,1,true)}
-function feelCtx(){if(!FEEL.sound)return null;try{if(!FEEL.ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;FEEL.ac=new A()}
+function feelVol(v){FEEL.vol=clamp(Math.round(v),0,100);ls.set('feelVol',FEEL.vol)}
+const feelLoud=()=>(FEEL.vol/80)**1.6;
+function feelCtx(){return FEEL.sound&&FEEL.vol>0?feelAudio():null}
+function feelAudio(){try{if(!FEEL.ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;FEEL.ac=new A()}
  if(FEEL.ac.state==='suspended')FEEL.ac.resume();return FEEL.ac}catch{return null}}
 // Browsers start sound only after a tap: wake the audio on the first one.
 if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('pointerdown',()=>{if(FEEL.sound&&!FEEL.ac)feelCtx()},{once:true,capture:true});
@@ -34,11 +37,11 @@ const FEEL_TYPE=[
  /*Steel*/[{f:520,d:.32,v:.2},{f:1370,d:.26,v:.14},{f:2290,d:.16,v:.08},{noise:1,flt:'highpass',ff:4000,d:.05,v:.25}],
  /*Fairy*/[{f:1046,d:.14,v:.14},{f:1318,d:.14,v:.12,at:.06},{f:1568,d:.2,v:.12,at:.12},{f:2093,d:.16,v:.06,at:.16}]];
 // A hit: the move's type sound, louder for a strong hit, with a crack on top for a critical hit.
-function feelHit(t,crit,e=1,force){const ac=feelCtx();if(!ac||!force&&(document.hidden||B?.skip))return;try{const out=ac.createGain();out.gain.value=(e>=2?1:e<1?.6:.85)*(crit?1.15:1);out.connect(ac.destination);
+function feelHit(t,crit,e=1,force){const ac=feelCtx();if(!ac||!force&&(document.hidden||B?.skip))return;try{const out=ac.createGain();out.gain.value=(e>=2?1:e<1?.6:.85)*(crit?1.15:1)*feelLoud();out.connect(ac.destination);
  for(const o of FEEL_TYPE[t>=0&&t<18?t:0])fv(ac,out,o);if(crit){fv(ac,out,{noise:1,flt:'highpass',ff:5000,d:.05,v:.5});fv(ac,out,{f:1600,f2:2400,d:.08,v:.12,at:.02})}}catch{}}
-function feelKO(mine){if(B?.skip||document.hidden||B?.S?.cfg?.speed===.15)return;const ac=feelCtx();if(ac)try{const out=ac.createGain();out.gain.value=.7;out.connect(ac.destination);fv(ac,out,{f:mine?440:520,f2:mine?110:180,w:'triangle',d:.55,v:.3});fv(ac,out,{noise:1,flt:'lowpass',ff:600,ff2:120,d:.5,v:.3,at:.05})}catch{}
+function feelKO(mine){if(B?.skip||document.hidden||B?.S?.cfg?.speed===.15)return;const ac=feelCtx();if(ac)try{const out=ac.createGain();out.gain.value=.7*feelLoud();out.connect(ac.destination);fv(ac,out,{f:mine?440:520,f2:mine?110:180,w:'triangle',d:.55,v:.3});fv(ac,out,{noise:1,flt:'lowpass',ff:600,ff2:120,d:.5,v:.3,at:.05})}catch{}
  feelBuzz(mine?[70,50,110]:[45,40,45])}
 function feelBuzz(p){if(FEEL.buzz&&navigator.userActivation?.hasBeenActive!==false)try{navigator.vibrate?.(p)}catch{}}
 // Quiz answers and small taps.
-function feelTap(ok){const ac=feelCtx();if(ac)try{const out=ac.createGain();out.gain.value=.5;out.connect(ac.destination);if(ok){fv(ac,out,{f:880,d:.1,v:.2});fv(ac,out,{f:1320,d:.14,v:.18,at:.08})}else fv(ac,out,{f:220,f2:150,w:'triangle',d:.22,v:.25})}catch{}
+function feelTap(ok){const ac=feelCtx();if(ac)try{const out=ac.createGain();out.gain.value=.5*feelLoud();out.connect(ac.destination);if(ok){fv(ac,out,{f:880,d:.1,v:.2});fv(ac,out,{f:1320,d:.14,v:.18,at:.08})}else fv(ac,out,{f:220,f2:150,w:'triangle',d:.22,v:.25})}catch{}
  if(!ok)feelBuzz(30)}

@@ -2,6 +2,7 @@
 // Loaded as a classic script; the files share one global scope, in the order index.html lists them.
 $('#modal').onclick=e=>{if(e.target===$('#modal'))closeModal()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal')?.classList.contains('on'))closeModal()});
+textApply();bdgCheck(true);
 startNet();
 // lead in online: S.phase lead uses act -1, legalSwitches excludes act; fine since act=-1
 render();
@@ -12,6 +13,7 @@ render();
  setTimeout(()=>{bt.classList.add('out');setTimeout(()=>bt.remove(),400)},Math.max(600,1100-shown))}}
 // An online battle that was cut short by closing the app can be picked up again.
 offerRejoin();
+if(guideDue())setTimeout(()=>{if(!$('#modal').classList.contains('on')&&view==='home')guideOpen()},1300);
 setInterval(()=>{if(B?.online&&B.live&&NET.game?.rec)keepBattle(NET.game)},4000);
 // The clock for an opponent who left or doesn't choose.
 setInterval(turnTick,1000);

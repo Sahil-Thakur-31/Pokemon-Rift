@@ -206,7 +206,7 @@ function feedback(msg){const el=$('#friendMessage')||$('#accountMessage');if(el)
 function onlineNow(){
  const list=[];
  for(const p of NET.peers){const pr=p.presence||{};if(typeof pr.nm!=='string'||!pr.nm)continue;
-  list.push({peer:p.peer,me:!!p.isMe,nm:pr.nm.slice(0,20),st:pr.st==='battle'?'battle':'idle',lead:+pr.lead||0,sh:pr.sh===1,w:Math.max(0,+pr.w|0),l:Math.max(0,+pr.l|0),old:pr.bv!==BATTLE_VERSION,inv:pr.inv,dec:pr.dec})}
+  list.push({peer:p.peer,me:!!p.isMe,nm:pr.nm.slice(0,20),st:pr.st==='battle'?'battle':'idle',lead:+pr.lead||0,sh:pr.sh===1,w:Math.max(0,+pr.w|0),l:Math.max(0,+pr.l|0),old:pr.bv!==BATTLE_VERSION,tt:titleOf(pr.tt),inv:pr.inv,dec:pr.dec})}
  return list;
 }
 const shownName=p=>p.nm;
@@ -238,7 +238,7 @@ function liteTeam(){return team.slice(0,6).map(b=>({p:SP[b.sp].pid,n:b.nick,ab:b
 function lobbyPresence(){
  if(!NET.room)return;
  const inv=NET.inv?{to:NET.inv.to,rm:NET.inv.rm,at:NET.inv.at,bn:NET.inv.bn||cfg.ban,f:NET.inv.f,z:NET.inv.z,lv:NET.inv.lv,...(NET.inv.dr?{dr:1}:{}),...(NET.inv.sd?{sd:1}:{})}:null,st=myStats(),cp=typeof cupPresence==='function'?cupPresence():{};
- NET.room.presence({nm:myName(),st:B?.live||NET.game&&!NET.inv?'battle':'idle',inv,dec:NET.dec||null,lead:myLead(),sh:myLeadShiny()?1:0,w:st.wins,l:st.losses,dl:typeof dailyMine==='function'?dailyMine():null,tr:typeof myTrophies==='function'?myTrophies().length:0,bv:BATTLE_VERSION,en:endedMine().length?endedMine():null,...cp}).catch(()=>{});
+ NET.room.presence({nm:myName(),st:B?.live||NET.game&&!NET.inv?'battle':'idle',inv,dec:NET.dec||null,lead:myLead(),sh:myLeadShiny()?1:0,w:st.wins,l:st.losses,dl:typeof dailyMine==='function'?dailyMine():null,tr:typeof myTrophies==='function'?myTrophies().length:0,bv:BATTLE_VERSION,tt:myTitle()||null,en:endedMine().length?endedMine():null,...cp}).catch(()=>{});
 }
 function toast(){const n=NET.incoming[0];if(!n||NET.toasted===n.rm)return;NET.toasted=n.rm;
  // The challenger's rules count: say which groups are switched off and who on your team sits out.
@@ -274,7 +274,7 @@ const stWord=st=>st==='battle'?'In a battle':st==='idle'?'Available':'Not nearby
 function playerRow(p){
  const busy=p.st==='battle'||!!NET.game||!!B?.live,waiting=NET.inv?.to===p.peer,friend=!p.me&&isFriend(p.peer);
  return `<div class="playerRow${p.me?' me':''}"><button type="button" class="pOpen" data-pv="${esc(p.peer)}" aria-label="View ${esc(p.nm)}’s profile"><span class="avWrap">${avatar(p.lead,p.sh)}<i class="aDot ${p.st}"></i></span>
-  <span class="pInfo"><b>${esc(p.nm)}${friend?`<span class="fMark" title="Friend">${icon('friends')}</span>`:''}</b>
+  <span class="pInfo"><b>${esc(p.nm)}${friend?`<span class="fMark" title="Friend">${icon('friends')}</span>`:''}</b>${p.tt?`<span class="titleTag">${esc(p.tt)}</span>`:''}
    <span class="pMeta"><span class="status ${p.st}"><i></i>${p.old&&!p.me?'Different version':stWord(p.st)}</span><span class="rec">${p.w}W · ${p.l}L</span></span></span></button>
   <div class="pBtns">${chalBtn(p.peer,p.nm,busy,waiting)+(friend?'':iconBtn('userPlus',`data-add="${esc(p.peer)}"`,'Add '+p.nm+' as a friend'))}</div></div>`;
 }
@@ -347,7 +347,7 @@ function bindOnline(){
 
 // ---------- profiles ----------
 // What other players see: asked for straight from this device.
-function publicMe(){return {name:myName(),about:ME.about,joined:ME.joined,team:liteTeam(),stats:myStats(),history:myHistory(15).map(({d,...x})=>d?{...x,d:{...d,log:undefined,coach:undefined}}:x),lead:myLead(),sh:myLeadShiny()?1:0,cups:typeof myTrophies==='function'?myTrophies().length:0}}
+function publicMe(){return {name:myName(),about:ME.about,joined:ME.joined,team:liteTeam(),stats:myStats(),history:myHistory(15).map(({d,...x})=>d?{...x,d:{...d,log:undefined,coach:undefined}}:x),lead:myLead(),sh:myLeadShiny()?1:0,cups:typeof myTrophies==='function'?myTrophies().length:0,tt:myTitle()}}
 function selfData(){return {...publicMe(),history:myHistory(30),peer:PEER}}
 // A profile that came over the network: keep only what the screens expect.
 const num=(v,lo=-1e6,hi=1e6)=>clamp(Math.round(+v)||0,lo,hi),str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
@@ -365,7 +365,7 @@ function cleanProfile(d){
   fmt:{1:wld(s.fmt?.[1]),2:wld(s.fmt?.[2]),3:wld(s.fmt?.[3])},practice:wld(s.practice),top:(Array.isArray(s.top)?s.top:[]).slice(0,3).map(t=>({p:num(t?.p,0,1e5),n:num(t?.n,0)}))};
  const history=(Array.isArray(d.history)?d.history:[]).slice(0,30).map(x=>({at:num(x?.at,0,1e14),kind:x?.kind==='online'?'online':'rival',fmt:num(x?.fmt,1,3),turns:num(x?.turns,0,9999),
   result:['win','loss','draw'].includes(x?.result)?x.result:'draw',opp:str(x?.opp,24)||'Trainer',md:str(x?.md,24),mine:cleanBSide(x?.mine),theirs:cleanBSide(x?.theirs),d:cleanDetail(x?.d)}));
- return {name:str(d.name,24)||'Trainer',about:str(d.about,160),joined:num(d.joined,0,1e14),team:cleanLite(d.team),stats,history,lead:num(d.lead,0,1e5),sh:d.sh===1?1:0,cups:num(d.cups,0,999)};
+ return {name:str(d.name,24)||'Trainer',about:str(d.about,160),joined:num(d.joined,0,1e14),team:cleanLite(d.team),stats,history,lead:num(d.lead,0,1e5),sh:d.sh===1?1:0,cups:num(d.cups,0,999),tt:titleOf(d.tt)?d.tt:''};
 }
 // Back from a profile returns to where it was opened, without leaving a step that leads back into it.
 function profileBack(){const to=NET.viewing?.back||'online';if(NAV.at(-1)?.v===to)NAV.pop();go(to,true)}
@@ -484,7 +484,7 @@ function profileBody(d,self){
  <section class="card pfHero" style="--t1:${TC[ty[0]]};--t2:${TC[ty[1]??ty[0]]}">
   <div class="pfInfo"><div class="pfId">${avatar(lead,sh)}<div class="pfName"><h2>${esc(d.name)}</h2><span class="status ${st}"><i></i>${st==='battle'?'In a battle':st==='idle'?(self?'Visible to players nearby':'Available'):self?'Offline':'Not nearby'}</span></div>
    ${self?`<button type="button" class="pfEdit" id="pEdit">${icon('edit')}<span>Edit</span></button>`:''}</div>
-  <div class="pfPills">${id!=null?`<span class="phPill">${sh?icon('sparkle'):''}Partner: ${esc(SP[id].n)}</span>`:''}${d.cups?`<span class="phPill cupPill">${icon('trophy')}${d.cups} cup${d.cups===1?'':'s'} won</span>`:''}${d.joined?`<span class="phPill">Since ${esc(new Date(d.joined).toLocaleDateString(undefined,{month:'short',year:'numeric'}))}</span>`:''}</div>
+  <div class="pfPills">${titleOf(d.tt)?`<span class="titleTag">${esc(titleOf(d.tt))}</span>`:''}${id!=null?`<span class="phPill">${sh?icon('sparkle'):''}Partner: ${esc(SP[id].n)}</span>`:''}${d.cups?`<span class="phPill cupPill">${icon('trophy')}${d.cups} cup${d.cups===1?'':'s'} won</span>`:''}${d.joined?`<span class="phPill">Since ${esc(new Date(d.joined).toLocaleDateString(undefined,{month:'short',year:'numeric'}))}</span>`:''}</div>
   ${d.about?`<p class="pfAbout">${esc(d.about).replace(/\n/g,'<br>')}</p>`:self?`<button type="button" class="pfBio" id="pBio">${icon('edit')}Add a short bio</button>`:''}
   ${actions}</div>
   <div class="pfCells">${cell(s.wins+s.losses?Math.round(s.wins*100/(s.wins+s.losses))+'%':'—','Win rate')}${cell(s.wins,'Player wins','good')}${cell(s.losses,'Player losses','bad')}${cell(pr.w+pr.l+pr.d?pr.w+'–'+pr.l:'—','Vs computer')}</div>
@@ -587,7 +587,8 @@ function recordPractice(S){
   opp:String(S.sides[1].name||'Rival').slice(0,24),...(B.mode?.label?{md:String(B.mode.label).slice(0,24)}:{}),...(B.rec?{rp:B.rec}:{})});
  lobbyPresence();
 }
-function battleDone(){if(!B||B.S.phase!=='over')return;setTimeout(()=>{lobbyPresence();if(NET.incoming?.length&&!B?.live)toast()},1200);if(B.online)reportOnline(NET.game,B.S);else recordPractice(B.S);if(B.mode?.end&&!B.mode.ended){B.mode.ended=true;try{B.mode.end(B.S)}catch(e){console.error('mode end',e)}}}
+function battleDone(){if(!B||B.S.phase!=='over')return;setTimeout(()=>{lobbyPresence();if(NET.incoming?.length&&!B?.live)toast()},1200);if(B.online)reportOnline(NET.game,B.S);else recordPractice(B.S);if(B.mode?.end&&!B.mode.ended){B.mode.ended=true;try{B.mode.end(B.S)}catch(e){console.error('mode end',e)}}
+ if(!B.badged){B.badged=true;bdgBattle(B.S,B.me,!!B.mode?.practice||!!B.replay)}}
 const r1=v=>Math.round(v*10)/10;
 function saveBattle(S,me,x){
  x.mine=liteSide(S.sides[me].team);x.theirs=liteSide(S.sides[1-me].team);
