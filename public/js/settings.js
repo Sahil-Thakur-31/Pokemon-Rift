@@ -35,7 +35,7 @@ function textApply(){const r=document.documentElement;if(r?.style?.setProperty)r
 // ---------- backup ----------
 // One file with everything this device keeps: teams, records, runs, badges and settings. Things that belong to a battle or cup
 // going on right now stay out: they mean nothing on another phone.
-const BK_KEYS={save:'o',teams:'a',tcteam:'a',profile:'o',friends:'',battles:'a',battlesOld:'',run:'o',tower:'o',daily:'o',quiz:'o',riftquiz:'o',rivalMem:'o',ghosts:'',trophies:'a',badges:'o',guestTag:'',feelBuzz:'b',feelSound2:'b',feelVol:'n',music:'b',musicVol:'n',textSize:'s',guided:''};
+const BK_KEYS={save:'o',teams:'o',tcteam:'a',profile:'o',friends:'',battles:'a',battlesOld:'',run:'o',tower:'o',daily:'o',quiz:'o',riftquiz:'o',rivalMem:'o',ghosts:'',trophies:'a',badges:'o',guestTag:'',feelBuzz:'b',feelSound2:'b',feelVol:'n',music:'b',musicVol:'n',textSize:'s',guided:''};
 const bkKind=v=>Array.isArray(v)?'a':v===null?'x':({object:'o',boolean:'b',number:'n',string:'s'})[typeof v]||'x';
 function backupText(){const data={};for(const k of Object.keys(BK_KEYS)){const v=ls.get(k,undefined);if(v!==undefined)data[k]=v}return JSON.stringify({app:'pokemon-rift',v:1,at:Date.now(),data})}
 // Reads a backup file. Unknown entries are left out; anything of the wrong kind makes the file unusable, so nothing is half restored.
@@ -48,7 +48,7 @@ function backupApply(data){const old=new Map(Object.keys(BK_KEYS).map(k=>[k,loca
  // This device keeps its own id, so an old and a new phone on the same Wi-Fi still see each other as two players.
  if(data.profile)data={...data,profile:{...data.profile,id:ME.id}};
  try{for(const k of old.keys())put(k,null);for(const k of Object.keys(data))put(k,JSON.stringify(data[k]));return true}catch{try{for(const k of old.keys())put(k,null);for(const[k,v]of old)put(k,v)}catch{}return false}}
-const bkSummary=d=>{const l=[],n=(v,a,b)=>v&&l.push(`${v} ${v===1?a:b}`);n(d.teams?.length,'saved team','saved teams');n(d.battles?.length,'battle in the record','battles in the record');n(d.badges?.got&&typeof d.badges.got==='object'?Object.keys(d.badges.got).length:0,'badge','badges');if(d.tower?.best)l.push('best Tower floor '+(d.tower.best|0));if(d.run?.best)l.push('best Rift Run '+(d.run.best|0)+'/7');return l};
+const bkSummary=d=>{const l=[],n=(v,a,b)=>v&&l.push(`${v} ${v===1?a:b}`);n(Array.isArray(d.teams?.list)?d.teams.list.length:0,'saved team','saved teams');n(d.battles?.length,'battle in the record','battles in the record');n(d.badges?.got&&typeof d.badges.got==='object'?Object.keys(d.badges.got).length:0,'badge','badges');if(d.tower?.best)l.push('best Tower floor '+(d.tower.best|0));if(d.run?.best)l.push('best Rift Run '+(d.run.best|0)+'/7');return l};
 const setMsg=(t,bad)=>{const e=$('#setMsg');if(e){e.textContent=t;e.classList.toggle('bad',!!bad)}};
 async function backupSave(){const text=backupText(),d=new Date(),name=`pokemon-rift-backup-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;
  const N_=window.Capacitor?.isNativePlatform?.()&&window.Capacitor.Plugins?.Nearby;

@@ -1,7 +1,7 @@
 'use strict';
 // Badges, backup and restore, settings pages and the first-time guide. Run with: npm test settings
 const assert=require('node:assert/strict'),{launch,store}=require('./game-harness.js');
-const N=['ls','BADGES','bdgGet','bdgSet','bdgData','bdgCheck','bdgBattle','bdgStreak','titleOf','myTitle','badgesV','settingsV','hubV','backupText','backupRead','backupApply','BK_KEYS','guideDue','guideOpen','textSize','newBattle','build','DEF_CFG','dexIndex','cleanProfile','publicMe','MUSIC','musicSync','FEEL','feelVol','ME','homeV'];
+const N=['ls','BADGES','bdgGet','bdgSet','bdgData','bdgCheck','bdgBattle','bdgStreak','titleOf','myTitle','badgesV','settingsV','hubV','backupText','backupRead','backupApply','BK_KEYS','bkKind','bkSummary','TEAMS','teamsSync','guideDue','guideOpen','textSize','newBattle','build','DEF_CFG','dexIndex','cleanProfile','publicMe','MUSIC','musicSync','FEEL','feelVol','ME','homeV'];
 const bad=[];let n=0;const rule=(name,fn)=>{n++;try{fn()}catch(e){bad.push(name);console.log('FAIL – '+name+': '+String(e.stack||e).replace(/\s+/g,' ').slice(0,400))}};
 const live=[],go=s=>{const a=launch(s,N);live.push(a);return a};
 
@@ -14,6 +14,9 @@ rule('a title needs its badge, and other players only see known titles',()=>{con
 rule('every page draws',()=>{const g=go(store()).g;assert.match(g.badgesV(),/All-rounder/);assert.match(g.settingsV(),/Save a backup/);assert.match(g.hubV(),/Settings/);for(let i=0;i<5;i++)g.guideOpen(i)});
 rule('a backup brings everything back on another device, which keeps its own id',()=>{const a=go(store()),g=a.g;g.ls.set('run',{phase:'none',best:5,runs:2});g.ls.set('textSize','1.25');g.ls.set('online',{secret:1});const text=g.backupText();assert.ok(!text.includes('secret'));
  const s2=store(),b=go(s2),id=b.g.ME.id;b.g.ls.set('tower',{phase:'none',best:3,log:[]});const r=b.g.backupRead(text);assert.ok(!r.err);assert.ok(b.g.backupApply(r.data));assert.equal(b.g.ls.get('run').best,5);assert.equal(b.g.ls.get('tower',null),null,'old progress is replaced');assert.equal(b.g.ls.get('profile').id,id);assert.equal(b.g.textSize(),'1.25');const c=go(s2);assert.match(c.g.homeV(),/Rift Run/)});
+rule('saved teams written by the game itself survive a backup and restore',()=>{const a=go(store()),g=a.g;g.TEAMS.list.push({id:'abc123',name:'Second',rows:g.TEAMS.list[0].rows});g.teamsSync();const text=g.backupText(),r=g.backupRead(text);
+ assert.ok(!r.err,r.err);assert.ok(g.bkSummary(r.data).includes('2 saved teams'));for(const[k,need]of Object.entries(g.BK_KEYS)){const v=g.ls.get(k,undefined);if(need&&v!==undefined)assert.equal(g.bkKind(v),need,k)}
+ const s2=store(),b=go(s2);assert.ok(b.g.backupApply(b.g.backupRead(text).data));const c=go(s2);assert.equal(c.g.TEAMS.list.map(x=>x.name).join(),'My team,Second')});
 rule('files that are not a good backup change nothing',()=>{const g=go(store()).g;for(const t of['','null','[]','{"a":1}','{"app":"pokemon-rift","v":1}','{"app":"pokemon-rift","v":1,"data":{}}','{"app":"pokemon-rift","v":1,"data":{"run":"x"}}','{"app":"pokemon-rift","v":1,"data":{"battles":{}}}','{"app":"pokemon-rift","v":2,"data":{"run":{}}}'])assert.ok(g.backupRead(t).err,t);
  const r=g.backupRead('{"app":"pokemon-rift","v":1,"data":{"run":{"best":2},"online":{"x":1},"__proto__":{"z":1}}}');assert.deepEqual(Object.keys(r.data),['run'])});
 rule('a restore that runs out of space puts everything back',()=>{const s=store(),g=go(s).g;g.ls.set('run',{best:4});const set=s.setItem;let k=0;s.setItem=(a,b)=>{if(++k===2)throw Error('full');set(a,b)};assert.equal(g.backupApply({run:{best:9},tower:{best:9},daily:{days:{}}}),false);s.setItem=set;assert.equal(g.ls.get('run').best,4);assert.equal(g.ls.get('tower',null),null)});
