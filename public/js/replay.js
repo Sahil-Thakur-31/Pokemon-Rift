@@ -2,7 +2,7 @@
 // The viewer plays it again on the battle screen: step through turns, jump with the slider, and "Take over from here"
 // turns the replay into a practice battle against the computer from that exact moment (not counted in your record).
 function rpBuild(rp){const teams=rp.teams.map(t=>t.map(sanitizeBuild)),c={...DEF_CFG,...rp.cfg,speed:cfg.speed,narr:cfg.narr};
- const S=newBattle(c,teams,rp.names,rp.seed,rp.kits||[BAG_KIT,BAG_KIT]);S.ai=true;if(rp.style)S.sides[1-(rp.me|0)].style=rp.style;return S}
+ const S=newBattle(c,teams,rp.names,rp.seed,rp.kits||[BAG_KIT,BAG_KIT]);S.ai=true;applyCarry(S,rp.carry);if(rp.style)S.sides[1-(rp.me|0)].style=rp.style;return S}
 // A battle that ended in a forfeit: after the last choice, the leaver's team is out.
 function rpFF(S,rp){if(rp.ff==null||S.phase==='over'||!S.sides[rp.ff])return false;for(const m of S.sides[rp.ff].team){if(!m.fainted){m.ffd=true;m.ffHp=Math.max(0,m.hp)/m.maxhp}else m.ffHp=0;m.hp=0;m.fainted=true}
  S.phase='over';S.winner=1-rp.ff;S.forfeit=rp.ff;return true}

@@ -5,6 +5,7 @@
   "description": "Turn-based 6v6 creature battle game: web app, battle server and Android app",
   "scripts": {
     "start": "node server/server.js",
+    "test": "node scripts/test-all.js",
     "icons": "node scripts/make-icons.js",
     "android:sync": "npx cap sync android",
     "android:apk": "npx cap sync android && cd android && gradlew.bat assembleDebug",

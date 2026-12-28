@@ -919,7 +919,7 @@ function bindBack(){const b=$('#dBack');if(b)b.onclick=draftBack}
 function bindSw(){document.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>pickSlot({k:'switch',to:+b.dataset.sw}))}
 function bindFF(){const f=$('#ff');if(f)f.onclick=askForfeit}
 // What a forfeit costs, said before it happens.
-function quitText(){return B?.mode?.k==='run'?'Your Rift Run ends, and every Pokémon in it is lost.':B?.online&&NET.game?.cup?'You drop out of the Rift Cup.':'Your opponent will be declared the winner.'}
+function quitText(){return B?.mode?.k==='run'?'Your Rift Run ends, and every Pokémon in it is lost.':B?.mode?.k==='tower'?'Your climb ends on this floor.':B?.online&&NET.game?.cup?'You drop out of the Rift Cup.':'Your opponent will be declared the winner.'}
 // Starting something while a battle is going: the same one carries on; another one asks to forfeit first.
 function leaveLive(same,go_){if(!B?.live)return go_();if(same){view='battle';render();return}
  askYesNo('Battle in progress',`Forfeit the battle you are in and start this one? ${quitText()}`,'Forfeit and start','danger').then(ok=>{if(!ok)return;if(B?.live){forfeit(B.me);battleDone()}go_()})}
@@ -976,7 +976,8 @@ function rulesCheck(go_){const out=team.slice(0,cfg.size).filter(b=>!spAllowed(S
 function startAI(){if(B?.live){view='battle';render();return}if(cfg.ban.length&&!startAI.ok){return rulesCheck(()=>{startAI.ok=1;try{startAI()}finally{startAI.ok=0}})}
  startBattle({})}
 // Any battle against the computer. o: mine/foe (builds), name (the opponent), cfg (rules on top of the player's), seed, kits,
-// style (how the opponent plays: rain, stall, ghost…), mode ({k, …}: hooks for rivals, Rift Run, the daily puzzle and the rest).
+// style (how the opponent plays: rain, stall, ghost…), carry (HP, status and PP the player's team starts with), mode ({k, …}: hooks
+// for rivals, Rift Run, the daily puzzle and the rest).
 // A battle already going is finished first: the player chooses to forfeit it or go back to it.
 function startBattle(o={}){
  if(B?.live){askYesNo('Battle in progress',`Forfeit the battle you are in and start this one? ${quitText()}`,'Forfeit and start','danger').then(ok=>{if(!ok)return;if(B?.live){forfeit(B.me);battleDone()}if(o.mode?.ok&&!o.mode.ok())return;startBattle(o)});return}
@@ -984,9 +985,9 @@ function startBattle(o={}){
  if(NET.game&&!NET.game.started){askYesNo('Challenge waiting','Cancel your Wi-Fi challenge and battle the computer instead?','Cancel challenge').then(ok=>{if(!ok)return;leaveGame().then(()=>startBattle(o))});return}
  window.scrollTo(0,0);const c={...cfg,...rtClock(),...(o.cfg||{})},mine=o.mine||battleTeam(),foe=o.foe||randomParty(mine,c.diff==='hard').slice(0,Math.max(1,mine.length));
  const names=[c.me,o.name||c.rival],seed=o.seed??(Math.random()*2**31|0),kits=[o.kit||cfg.kit||BAG_KIT,o.kit1||(c.bag>6?{...BAG_KIT,hyperpotion:2,maxpotion:1}:BAG_KIT)];
- const S=o.state||newBattle(c,[mine,foe],names,seed,kits);S.ai=true;if(o.style)S.sides[1-(o.me|0)].style=o.style;
+ const S=o.state||applyCarry(newBattle(c,[mine,foe],names,seed,kits),o.carry);S.ai=true;if(o.style)S.sides[1-(o.me|0)].style=o.style;
  B={S,me:o.me|0,ai:true,online:false,live:true,V:null,busy:false,pending:null,mode:o.mode||null,
-  rec:o.state?(o.rec||null):{v:BATTLE_VERSION,seed,cfg:c,teams:JSON.parse(JSON.stringify([storedTeam(mine),storedTeam(foe)])),names,kits,acts:[],...(o.style?{style:o.style}:{})}};
+  rec:o.state?(o.rec||null):{v:BATTLE_VERSION,seed,cfg:c,teams:JSON.parse(JSON.stringify([storedTeam(mine),storedTeam(foe)])),names,kits,acts:[],...(o.style?{style:o.style}:{}),...(o.carry?{carry:JSON.parse(JSON.stringify(o.carry))}:{})}};
  syncView();aiPrep();view='battle';render();drawAll();if(!o.state)versus();
  if(typeof lobbyPresence==='function')lobbyPresence();feed(o.intro||`Welcome to Pokémon Rift! ${names[0]} versus ${names[1]}, ${FMT[S.n]} battle, ${S.sides[0].team.length} on ${S.sides[1].team.length}, level ${S.cfg.lvl}!`,'t');controls();
  B.mode?.start?.()}
@@ -1066,7 +1067,7 @@ function rateSheet(S,s,i){const sd=S.sides[s],acc=s===B.me?COACH_OUT.get(S)?.ite
 // The second button on the results: back to the mode's page, Home for one-off battles, or Edit team for ordinary ones.
 function resultSecond(){const k=B.mode?.k,M={daily:['daily','puzzle','Daily Rift'],rival:['rivals','swords','Rivals'],ghost:['rivals','ghost','Rivals']}[k];
  if(M)return `<button type="button" id="rsMode" data-mpage="${M[0]}">${icon(M[1])}${M[2]}</button>`;
- if(k==='run')return '';
+ if(k==='run'||k==='tower')return '';
  if(k==='whatif'||k==='draft'||B.online&&(NET.game?.cup||NET.game?.draft))return `<button type="button" data-go2="home">${icon('home')}Home</button>`;
  return `<button data-go2="team">${icon('edit')}Edit team</button>`}
 function resultV(){const S=B.S,me=B.me,op=1-me,played=S.turn>1;const all=[];S.sides.forEach((sd,s)=>sd.team.forEach((m,i)=>all.push({m,s,i,R:monRating(S,s,m)})));

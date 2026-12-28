@@ -182,6 +182,8 @@ wss.on('connection', (ws,req) => {
   const secure=!!req.socket.encrypted||local||(PROXY&&req.headers['x-forwarded-proto']==='https');
   const c={ws,ip,secure,id:null,pres:new Map(),budget:80,last:Date.now()};
   clients.add(c);
+  // A broken or oversized message closes this one connection. Without a listener it would stop the whole server.
+  ws.on('error',()=>{});
   ws.on('message',async raw=>{
     const now=Date.now();
     c.budget=Math.min(80,c.budget+(now-c.last)*0.04);c.last=now;
@@ -190,7 +192,7 @@ wss.on('connection', (ws,req) => {
     let m;try{m=JSON.parse(raw)}catch{return}
     if(!m||typeof m!=='object')return;
     if(m.t==='hi'&&!c.id){
-      c.nonce=String(m.id||'').replace(/[^a-z0-9]/gi,'').slice(0,64)||crypto.randomUUID();
+      c.nonce=(typeof m.id==='string'?m.id:'').replace(/[^a-z0-9]/gi,'').slice(0,64)||crypto.randomUUID();
       if(typeof m.tag==='string'&&/^[0-9A-F]{4}$/.test(m.tag))c.tag=m.tag;
       identify(c);ws.send(JSON.stringify({t:'ready',peer:c.id,secure}));return;
     }

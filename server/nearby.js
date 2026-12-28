@@ -30,6 +30,9 @@ function lanUrls(port,secure){
   return out;
 }
 
+// Messages are only passed on to home-network addresses, never out to the internet.
+const isLan=h=>{const p=h.split('.').map(Number);return p.every(v=>v<=255)&&(p[0]===10||p[0]===192&&p[1]===168||p[0]===172&&p[1]>=16&&p[1]<=31||p[0]===169&&p[1]===254||p[0]===100&&p[1]>=64&&p[1]<=127)};
+
 module.exports=function nearby({log=()=>{}}={}){
   const wss=new WebSocketServer({noServer:true,maxPayload:MAX+1024});
   const browsers=new Map(); // name -> socket
@@ -50,6 +53,8 @@ module.exports=function nearby({log=()=>{}}={}){
   wss.on('connection',ws=>{
     const me='b'+(++n);browsers.set(me,ws);
     let budget=200,last=Date.now();
+    // A broken or oversized message closes this one browser's connection, not the server.
+    ws.on('error',()=>{});
     ws.send(JSON.stringify({hello:me}));
     ws.on('message',raw=>{
       const now=Date.now();budget=Math.min(200,budget+(now-last)*0.1);last=now;if(budget<1)return;budget--;
@@ -60,7 +65,7 @@ module.exports=function nearby({log=()=>{}}={}){
         for(const [name,other] of browsers)if(name!==me&&other.readyState===1)other.send(out);
         udpSend(m.text,broadcasts());
       }else if(browsers.has(m.to)){const other=browsers.get(m.to);if(other.readyState===1)other.send(out)}
-      else if(/^\d{1,3}(\.\d{1,3}){3}$/.test(m.to)&&!own.has(m.to))udpSend(m.text,[m.to]);
+      else if(/^\d{1,3}(\.\d{1,3}){3}$/.test(m.to)&&isLan(m.to)&&!own.has(m.to))udpSend(m.text,[m.to]);
     });
     ws.on('close',()=>browsers.delete(me));
   });

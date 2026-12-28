@@ -63,6 +63,11 @@ function newBattle(cfg,teams,names,seed,bags){
    fallen:0,downT:-9,fut:[],wish:[],hw:[],lastSw:-99,mis:[],kit:cfg.bag?cleanBag(bags?.[i]??BAG_KIT,cfg.bag):{},follow:-1}))};
  if(cfg.surge)S.rift={next:3+ri(S,2),last:null,n:0};
  applyField(S,[],true);return S}
+// The shape a team starts in when it comes from an earlier battle (Rift Tower): HP, status and PP for each Pokémon of a side.
+// Part of a battle's record, so a replay or a resumed battle starts from the same place.
+function applyCarry(S,carry,s=0){if(!Array.isArray(carry))return S;S.sides[s].team.forEach((m,i)=>{const c=carry[i];if(!c)return;
+  m.hp=clamp(c.hp|0,1,m.maxhp);m.status=['brn','par','psn','tox','slp','frz'].includes(c.status)?c.status:null;m.slp=m.status==='slp'?Math.max(1,c.slp|0):0;m.tox=m.status==='tox'?Math.max(1,c.tox|0):0;
+  if(Array.isArray(c.pp))m.pp=m.pp.map((p,j)=>c.pp[j]==null?p:clamp(c.pp[j]|0,0,p))});return S}
 const act=(S,p)=>{const sd=S.sides[p&1],i=sd?.on[p>>1];return i>=0?sd.team[i]:undefined};
 const alive=(S,s)=>S.sides[s].team.filter(m=>!m.fainted).length;
 const positions=S=>Array.from({length:S.n*2},(_,i)=>i);

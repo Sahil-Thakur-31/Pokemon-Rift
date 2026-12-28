@@ -2388,12 +2388,12 @@ span.tcSlot{background:#ffffff05;border:1px dashed var(--line)}.tcSlot.add{borde
 .clockFx.tod-dawn{background:linear-gradient(180deg,#ffb38a66 0%,#ffd9a033 40%,transparent 75%)}
 .clockFx .moon{position:absolute;right:9%;top:7%;width:26px;height:26px;border-radius:50%;background:#f4f1d8;box-shadow:0 0 18px #f4f1d899,-7px -3px 0 0 #0b1440 inset}
 .clockFx .star{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;opacity:.8;animation:twinkle 2.6s ease-in-out infinite;animation-delay:var(--d)}
-.clockFx :is(.flake,.petal,.leaf){position:absolute;top:-8px;width:6px;height:6px;border-radius:50%;background:#fff;opacity:.85;animation:fall var(--t) linear infinite;animation-delay:calc(var(--d) * -1)}
+.clockFx :is(.flake,.petal,.leaf){position:absolute;top:-8px;width:6px;height:6px;border-radius:50%;background:#fff;opacity:.85;animation:clockFall var(--t) linear infinite;animation-delay:calc(var(--d) * -1)}
 .clockFx .petal{width:7px;height:5px;border-radius:70% 0 70% 0;background:#ffb7d5}
 .clockFx .leaf{width:8px;height:6px;border-radius:80% 0 80% 0;background:#e8823a}
 .clockFx .fly{position:absolute;top:auto;bottom:18%;width:4px;height:4px;border-radius:50%;background:#f4ff8a;box-shadow:0 0 8px 2px #e8ff5a99;animation:fly var(--t) ease-in-out infinite;animation-delay:calc(var(--d) * -1)}
 @keyframes twinkle{50%{opacity:.2}}
-@keyframes fall{to{transform:translate(var(--x),330px) rotate(360deg)}}
+@keyframes clockFall{to{transform:translate(var(--x),330px) rotate(360deg)}}
 @keyframes fly{0%,100%{transform:translate(0,0);opacity:.2}50%{transform:translate(var(--x),-26px);opacity:1}}
 @media(prefers-reduced-motion:reduce){.clockFx *,.arena[data-rift]::after,.arena[data-rift]::before{animation:none!important}}
 .todChip{white-space:nowrap}

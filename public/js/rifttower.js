@@ -4,11 +4,16 @@
 // every 10th a Guardian (two boons). Pick your lead each floor. Climb until your whole team has fainted.
 // State in ls 'tower': {phase: none|perk|ready|boon|over, floor, diffMode, perk, perkOffer, team:[stored builds],
 //  carry:[{hp,maxhp,status,slp,tox,pp}], fallen:[stored builds], foe:{name,title,c,boss,kind,ty,team}, boon, boonN,
-//  reached, best, bestBy:{easy,normal,hard}, prevBest, runs, beaten, guardians, flawless, anyFaint, log, live:{bid}}
-const towerGet=()=>{const t=ls.get('tower',null);return t&&typeof t==='object'?t:{phase:'none',best:0,runs:0,log:[]}};
+//  reached, best, bestBy:{easy,normal,hard}, prevBest, runs, beaten, guardians, flawless, anyFaint, log, cv,
+//  live:{bid, rec}: the floor battle being fought, with its record, so it carries on after the app was closed}
+const towerGet=()=>{const t=ls.get('tower',null);return t&&typeof t==='object'?towerFix(t):{phase:'none',best:0,runs:0,log:[]}};
+// Climbs from older versions counted HP at the level set in Rules, while floors are fought at level 100: scale it once.
+function towerFix(r){if(r.cv===2||!Array.isArray(r.team)||!Array.isArray(r.carry))return r;r.cv=2;
+ r.carry=r.team.map((b,i)=>{const f=towerFull(b),c=r.carry[i];return c?{...c,...towerScaleHp(c.hp,c.maxhp,f.maxhp)}:f;});towerSet(r);return r;}
+const towerScaleHp=(hp,max,to)=>({hp:max===to?Math.max(1,Math.min(to,hp|0)):Math.max(1,Math.min(to,Math.round(hp/Math.max(1,max)*to)||1)),maxhp:to});
 const towerSet=t=>ls.set('tower',t);
 const towerRand=n=>Math.floor(Math.random()*n);
-const TOWER_NAMES=['Ава','Bram','Cass','Dov','Esme','Finn','Gale','Hollis','Isa','Jax','Kerr','Lio','Mira','Noor','Opal','Pax','Quill','Rafe','Soren','Tove','Uma','Vero','Wyn','Xan','Yared','Zeph'];
+const TOWER_NAMES=['Ava','Bram','Cass','Dov','Esme','Finn','Gale','Hollis','Isa','Jax','Kerr','Lio','Mira','Noor','Opal','Pax','Quill','Rafe','Soren','Tove','Uma','Vero','Wyn','Xan','Yared','Zeph'];
 const TOWER_TIERS=['Rookie','Challenger','Veteran','Elite','Ace','Expert','Master'];
 const TOWER_DIFFS={easy:'Casual',normal:'Standard',hard:'Hard'};
 // One bonus chosen for the whole climb. Each climb offers three of these at random.
@@ -55,48 +60,55 @@ function towerFoe(r){const f=r.floor,st=towerScale(f),mine=r.team.map(b=>SP[sani
  const team=runPick(pool,st.size).map(s=>build(s.id));
  return{name:`${st.name} ${nm()}`,title:`Floor ${f}`,c:'#89a6ff',boss:false,kind:st.kind,team:storedTeam(team)};}
 const towerLive=()=>B?.live&&B.mode?.k==='tower';
-// Full-HP condition for a fresh build.
-function towerFull(b){const m=mkMon(sanitizeBuild(b),cfg.lvl);return{hp:m.maxhp,maxhp:m.maxhp,status:null,slp:0,tox:0,pp:m.pp.slice()};}
+// A floor battle that was going when the app closed.
+const towerPaused=r=>r.phase==='ready'&&!towerLive()&&!!r.live?.rec?.acts;
+// Full-HP condition for a fresh build. Every floor is fought at level 100, whatever the Rules say.
+function towerFull(b){const m=mkMon(sanitizeBuild(b),100);return{hp:m.maxhp,maxhp:m.maxhp,status:null,slp:0,tox:0,pp:m.pp.slice()};}
+// What a Pokémon takes to the next floor. A form or Transform it ended the battle in is undone: its own HP scale and its own moves' PP.
+function towerCond(b,m){return{...towerScaleHp(m.hp,m.maxhp,towerFull(b).maxhp),status:m.status||null,slp:m.slp|0,tox:m.tox|0,pp:(m.original?.pp||m.pp||[]).slice()};}
 // Record the highest floor reached, overall and per difficulty.
 function towerMark(r,f){r.best=Math.max(r.best||0,f);r.bestBy=r.bestBy||{};const dm=r.diffMode||'normal';r.bestBy[dm]=Math.max(r.bestBy[dm]||0,f);}
 function towerStart(){if(towerLive()){view='battle';render();return}
  let roster=team.filter(b=>spAllowed(SP[b.sp],cfg.ban)).slice(0,6);
  if(!roster.length)roster=randomParty([]).slice(0,6);
  const t0=towerGet(),teamB=storedTeam(roster.map(b=>sanitizeBuild(b)));
- towerSet({...t0,phase:'perk',floor:1,team:teamB,carry:teamB.map(towerFull),fallen:[],foe:null,boon:null,live:null,
+ towerSet({...t0,phase:'perk',floor:1,reached:0,cv:2,team:teamB,carry:teamB.map(towerFull),fallen:[],foe:null,boon:null,live:null,
   perk:null,perkOffer:towerPerkOffer(),boonN:0,beaten:0,guardians:0,flawless:0,anyFaint:false,prevBest:t0.best||0,justLost:[]});
  render();}
 // The perk chosen at the start of a climb, then on to floor 1.
 function towerPerk(k){const r=towerGet();if(r.phase!=='perk')return;
  r.perk=k;r.phase='ready';r.floor=1;r.foe=towerFoe(r);towerSet(r);render();}
 // Difficulty is chosen before a climb starts and remembered for next time.
-function towerSetDiff(k){if(!TOWER_DIFFS[k])return;const r=towerGet();if(r.phase&&r.phase!=='none')return;r.diffMode=k;towerSet(r);render();}
+function towerSetDiff(k){if(!TOWER_DIFFS[k])return;const r=towerGet();if(r.phase&&r.phase!=='none'&&r.phase!=='over')return;r.diffMode=k;towerSet(r);render();}
 // Choose which Pokémon leads the next floor (send it out first). Only between fights.
-function towerSetLead(i){const r=towerGet();if(r.phase!=='ready'||towerLive()||!r.team||i<=0||i>=r.team.length)return;
+function towerSetLead(i){const r=towerGet();if(r.phase!=='ready'||towerLive()||towerPaused(r)||!r.team||i<=0||i>=r.team.length)return;
  const t=r.team.splice(i,1)[0];r.team.unshift(t);
  if(r.carry){const c=r.carry.splice(i,1)[0];r.carry.unshift(c);}
  towerSet(r);render();}
 function towerBattle(){if(towerLive()){view='battle';render();return}const r=towerGet();if(r.phase!=='ready'||!r.team?.length)return;
  if(!r.foe){r.foe=towerFoe(r);towerSet(r);}
  r.reached=Math.max(r.reached||0,r.floor);towerMark(r,r.floor);towerSet(r);
- const st=towerScale(r.floor),foe=r.foe,mine=r.team.map(sanitizeBuild),bid=Date.now();r.live={bid};towerSet(r);
- const carry=r.carry;
- startBattle({mine,foe:foe.team.map(sanitizeBuild),name:foe.name,
+ // A floor battle that was going when the app closed carries on from its last turn (or counts, if that turn ended it).
+ if(r.live?.rec&&r.live.rec.v!==BATTLE_VERSION){r.live=null;towerSet(r);modal('<h3>Battle restarts</h3><p>The game was updated while this floor was paused, so the battle starts again from the beginning. Your team is as it was.</p><button id="mclose">OK</button>');}
+ if(r.live?.bid&&r.live.rec?.acts){let S;try{S=rpStateAt(r.live.rec,r.live.rec.acts.length);}catch{S=null;}
+  if(S&&S.phase==='over'){towerAfter(S,r.live.bid);render();return;}
+  if(S)return towerFight(r,S,r.live);}
+ return towerFight(r,null,null);}
+function towerFight(r,state,live){const st=towerScale(r.floor),foe=r.foe,mine=r.team.map(sanitizeBuild),bid=live?.bid||Date.now();if(!live){r.live={bid};towerSet(r);}
+ const keep=()=>{const x=towerGet();if(x.phase==='ready'&&x.live?.bid===bid&&B?.rec){x.live={bid,rec:B.rec};towerSet(x);}};
+ startBattle({mine,foe:foe.team.map(sanitizeBuild),name:foe.name,state,rec:live?.rec,carry:r.carry,
   cfg:{fmt:1,size:6,ban:[],bag:0,lvl:100,rotate:true,every:st.every,surge:st.surge,clearHz:st.clearHz,keepScreens:st.keepScreens,diff:st.diff,pool:FIELDS.map((_,i)=>i)},
-  intro:`Rift Tower, floor ${r.floor}${st.boss?' — a Guardian blocks the climb':st.specialist?' — a type gym':st.elite?' — an elite trainer':''}: ${foe.name}${foe.title?', '+foe.title+',':''} stands in your way! Nothing has healed since your last fight.`,
+  intro:state?`Rift Tower, floor ${r.floor}: back to your battle with ${foe.name}.`:`Rift Tower, floor ${r.floor}${st.boss?' — a Guardian blocks the climb':st.specialist?' — a type gym':st.elite?' — an elite trainer':''}: ${foe.name}${foe.title?', '+foe.title+',':''} stands in your way! Nothing has healed since your last fight.`,
   mode:{k:'tower',ok:()=>{const x=towerGet();return x.phase==='ready'&&x.live?.bid===bid},
    label:`Rift Tower · Floor ${r.floor}`,
    get againLabel(){const x=towerGet().phase;return x==='boon'?'Choose a boon':x==='over'?'New climb':'Next floor';},
-   start:()=>{const side=B?.S?.sides?.[0]?.team;if(!side||!carry)return;let changed=false;
-    side.forEach((m,i)=>{const c=carry[i];if(!c)return;m.hp=Math.max(1,Math.min(m.maxhp,c.hp|0));m.status=c.status||null;m.slp=c.slp|0;m.tox=c.tox|0;
-     if(Array.isArray(c.pp))m.pp=m.pp.map((p,j)=>c.pp[j]==null?p:Math.max(0,Math.min(p,c.pp[j])));changed=true;});
-    if(changed){try{syncView();drawAll();}catch{}}},
+   start:keep,step:keep,
    end:S=>towerAfter(S,bid),again:()=>openMode('tower'),
    endHTML:S=>{const x=towerGet();return `<p class="runEnd">${icon('tower')}${x.phase==='over'?`Your climb ends on floor ${x.reached}.`:x.phase==='boon'?`Floor ${x.floor} cleared! Claim a boon.`:`Floor ${x.floor} cleared — on to floor ${x.floor+1}.`}${x.justLost?.length?` <span class="mute">Fainted: ${x.justLost.map(esc).join(', ')}</span>`:''}</p>`;}}});}
 function towerAfter(S,bid){const r=towerGet();if(r.phase!=='ready'||!bid||r.live?.bid!==bid)return;r.live=null;
  const st=towerScale(r.floor),side=S.sides[0].team,keep=[],carry=[],fell=[],justLost=[];
  r.team.forEach((b,i)=>{const m=side[i];if(m&&(m.fainted||m.ffd)){fell.push(b);justLost.push(sanitizeBuild(b).nick);}
-  else if(m){keep.push(b);carry.push({hp:Math.max(1,m.hp|0),maxhp:m.maxhp,status:m.status||null,slp:m.slp|0,tox:m.tox|0,pp:(m.pp||[]).slice()});}
+  else if(m){keep.push(b);carry.push(towerCond(b,m));}
   else{keep.push(b);carry.push(r.carry?.[i]||towerFull(b));}});
  r.team=keep;r.carry=carry;r.fallen=[...(r.fallen||[]),...fell];r.justLost=justLost;
  if(S.winner===0&&keep.length){r.beaten=(r.beaten||0)+1;if(st.boss)r.guardians=(r.guardians||0)+1;
@@ -108,7 +120,7 @@ function towerAfter(S,bid){const r=towerGet();if(r.phase!=='ready'||!bid||r.live
   const cad=r.perk==='medic'?1:2;
   if(st.boss||st.specialist||st.elite||r.floor%cad===0){r.phase='boon';r.boonN=st.boss?2:1;r.boon=towerBoons(r);}
   else{r.floor++;r.foe=towerFoe(r);r.phase='ready';}}
- else{r.phase='over';r.reached=Math.max(r.reached||0,r.floor);r.runs=(r.runs||0)+1;r.log=[...(r.log||[]),r.floor].slice(-8);}
+ else{r.phase='over';r.climbDiff=r.diffMode||'normal';r.reached=Math.max(r.reached||0,r.floor);r.runs=(r.runs||0)+1;r.log=[...(r.log||[]),r.floor].slice(-8);}
  towerSet(r);}
 // The boons offered at a rest stop. Field potion always; Guardians always offer Full recovery; the revive slot
 // brings a fallen Pokémon back when there's room; the rest fill from a varied pool.
@@ -159,34 +171,39 @@ function towerMon(b,c,i,canLead){const m=sanitizeBuild(b),pct=c?Math.max(0,Math.
   <span class="chips">${m.ty.map(t=>tchip(t)).join('')}</span>
   <span class="twHpBar"><i style="width:${pct}%;background:${col}"></i></span>
   <small class="twHpTx">${pct}%${st?` · <span class="twSt">${st}</span>`:''}</small>${tag}</div>`;}
+const towerPauseTurn=r=>{try{return rpStateAt(r.live.rec,r.live.rec.acts.length).turn;}catch{return 1;}};
 // A one-line look ahead to the next floor and the next Guardian.
 function towerNextLine(r){const f=r.floor,ng=(Math.floor(f/10)+1)*10,ns=towerScale(f+1);
  const label=ns.boss?'a Guardian':ns.specialist?'a type gym':ns.elite?'an Elite Ace':'a challenger';
  return `<p class="twNext">${icon('up')}Up next: ${label}${ns.boss?'':` · Guardian on floor ${ng}`}</p>`;}
+// The difficulty buttons: before a climb, and on the page shown when one ends.
+function towerDiffPick(r){const dm=r.diffMode||'normal';
+ return `<div class="twDiffWrap"><span class="micro">Difficulty</span><div class="segBtns diff twDiff" role="radiogroup" aria-label="Difficulty">${Object.entries(TOWER_DIFFS).map(([v,n])=>{const on=dm===v;return `<button type="button" role="radio" aria-checked="${on}" class="${on?'on':''}" data-tdiff="${v}">${n}</button>`;}).join('')}</div></div>
+   <p class="twDiffBest mute"><small>Best on ${TOWER_DIFFS[dm]}: ${(r.bestBy||{})[dm]||'—'}</small></p>`;}
+const towerRecent=r=>{const l=(r.log||[]).slice(-5).reverse();return l.length?`<p class="twLog"><small>Recent climbs:</small> ${l.map(f=>`<span>Floor ${f}</span>`).join('')}</p>`:'';};
 function towerV(){const r=towerGet();
  const head=`<div class="tgHead"><div>${modeBack()}<h2>Rift Tower</h2></div>${r.phase==='ready'||r.phase==='boon'||r.phase==='perk'?`<button type="button" class="iconBtn quiet" id="twQuit" aria-label="Leave the climb" title="Leave the climb">${icon('flag')}</button>`:''}</div>`;
  let body='';
- if(r.phase==='none'||!r.phase){const recent=(r.log||[]).slice(-5).reverse(),dm=r.diffMode||'normal',db=(r.bestBy||{})[dm];
+ if(r.phase==='none'||!r.phase){
   body=`<div class="runHero"><span class="runSpin">${icon('tower')}</span><h3>One team. No healing. How high can you climb?</h3>
    <ul class="runRules"><li>${icon('swords')}A trainer battle every floor</li><li>${icon('warn')}HP, status and PP carry between fights</li><li>${icon('ghost')}Fainted Pokémon drop out of the climb</li><li>${icon('shield')}Pick a perk; face type gyms and Elites</li><li>${icon('sparkle')}A boon to choose every 2 floors</li><li>${icon('trophy')}A Guardian every 10th floor — two boons</li></ul>
    <div class="runStats"><span><small>Best floor</small><b>${r.best||'—'}</b></span><span><small>Climbs</small><b>${r.runs||0}</b></span></div>
    ${r.best?`<p class="twRank">${icon('trophy')}${esc(towerRank(r.best))}</p>`:''}
-   ${recent.length?`<p class="twLog"><small>Recent climbs:</small> ${recent.map(f=>`<span>Floor ${f}</span>`).join('')}</p>`:''}
-   <div class="twDiffWrap"><span class="micro">Difficulty</span><div class="segBtns diff twDiff" role="radiogroup" aria-label="Difficulty">${Object.entries(TOWER_DIFFS).map(([v,n])=>{const on=dm===v;return `<button type="button" role="radio" aria-checked="${on}" class="${on?'on':''}" data-tdiff="${v}">${n}</button>`;}).join('')}</div></div>
-   <p class="twDiffBest mute"><small>Best on ${TOWER_DIFFS[dm]}: ${db||'—'}</small></p>
+   ${towerRecent(r)}${towerDiffPick(r)}
    <button type="button" class="pri runGo" id="twStart">${icon('play')}Start the climb</button></div>`;}
  else if(r.phase==='perk'){const offer=(r.perkOffer||[]).map(k=>TOWER_PERKS.find(p=>p.k===k)).filter(Boolean),perks=offer.length?offer:TOWER_PERKS.slice(0,3);
   body=`<div class="runWin">${icon('sparkle')}<div><b>Choose a climbing perk</b><small>One bonus for the whole climb.</small></div></div>
    <div class="twBoons">${perks.map(p=>`<button type="button" class="twBoon" data-perk="${p.k}"><span class="twBoonIc">${icon(p.ic)}</span><b>${esc(p.name)}</b><small>${esc(p.sub)}</small></button>`).join('')}</div>
    <h3 class="runSub">Your climbers <span class="mute">${r.team.length} ready</span></h3>
    <div class="runGrid">${r.team.map((b,i)=>towerMon(b,r.carry?.[i],i,false)).join('')}</div>`;}
- else if(r.phase==='ready'){const st=towerScale(r.floor),f=r.foe||{team:[],name:'—'},live=towerLive();
+ else if(r.phase==='ready'){const st=towerScale(r.floor),f=r.foe||{team:[],name:'—'},live=towerLive()||towerPaused(r);
   body=`<div class="twFloor ${st.boss?'boss':st.specialist?'gym':st.elite?'elite':''}"><span class="twFloorN">${st.boss?'👑':st.specialist?icon('star'):st.elite?icon('swords'):icon('tower')}</span><div><span class="micro">${st.boss?'Guardian floor':st.specialist?'Specialist floor':st.elite?'Elite floor':st.name}</span><b>Floor ${r.floor}</b></div><span class="twBest">Best ${r.best||0}</span></div>
    ${towerNextLine(r)}
    <div class="runFoe" style="--rv:${f.c||'#89a6ff'}"><span class="runFoePic">${f.team[0]?sprite(sanitizeBuild(f.team[0]),true):''}</span><div><span class="micro">${f.team.length} Pokémon${f.ty!=null?` · ${TY[f.ty]}-type`:''}</span><b>${esc(f.name)}</b><small>${esc(f.title||'')}</small></div><button type="button" class="pri rvGo" id="twFight" aria-label="${live?'Resume battle':'Battle'}">${icon(live?'play':'swords')}</button></div>
    ${r.perk==='scout'&&f.team?.length?`<div class="twScout"><small>Scouted team</small><div class="twScoutRow">${f.team.map(b=>`<span>${sprite(sanitizeBuild(b),true)}</span>`).join('')}</div></div>`:''}
    <div class="runRuleChips">${[(r.diffMode==='hard'&&'Hard mode')||(r.diffMode==='easy'&&'Casual'),st.specialist&&'🏷️ Type gym',st.elite&&'⚔️ Elite',st.every===1?'Arena changes every turn':`Arena changes every ${st.every} turns`,st.surge&&'🌀 Rift Surges',!st.clearHz&&'Hazards stay',!st.keepScreens&&'Screens fall',st.diff==='hard'&&'Sharp foe'].filter(Boolean).map(t=>`<span>${t}</span>`).join('')}</div>
    <h3 class="runSub">Your climbers <span class="mute">${r.team.length} standing${r.fallen?.length?` · ${r.fallen.length} down`:''}</span></h3>
+   ${towerPaused(r)?`<p class="twHint">${icon('play')}Your battle on this floor is paused at turn ${towerPauseTurn(r)}. Resume to finish it.</p>`:''}
    ${r.team.length>1&&!live?`<p class="twHint">${icon('up')}Tap a Pokémon to send it out first.</p>`:''}
    <div class="runGrid">${r.team.map((b,i)=>towerMon(b,r.carry?.[i],i,!live)).join('')}</div>
    ${r.fallen?.length?`<p class="runFallen">${icon('ghost')}Fainted: ${r.fallen.map(b=>esc(sanitizeBuild(b).nick)).join(', ')}</p>`:''}`;}
@@ -196,11 +213,12 @@ function towerV(){const r=towerGet();
    <div class="twBoons">${boons.map(bn=>`<button type="button" class="twBoon" data-boon="${bn.k}"><span class="twBoonIc">${icon(bn.ic)}</span><b>${esc(bn.name)}</b><small>${esc(bn.sub)}</small></button>`).join('')}</div>
    <h3 class="runSub">Your climbers <span class="mute">${r.team.length} standing</span></h3>
    <div class="runGrid">${r.team.map((b,i)=>towerMon(b,r.carry?.[i],i,false)).join('')}</div>`;}
- else{const reached=r.reached||r.floor||1,best=r.best||0,cleared=Math.max(0,reached-1),newBest=best>(r.prevBest||0),
-   dm=r.diffMode||'normal',flawlessRun=cleared>0&&!r.anyFaint;
+ else{const reached=r.reached||r.floor||1,best=r.best||0,cleared=Math.max(0,reached-1),newBest=reached>(r.prevBest||0),
+   dm=r.climbDiff||r.diffMode||'normal',flawlessRun=cleared>0&&!r.anyFaint;
   body=`<div class="runHero lost"><span class="runSpin">${icon('tower')}</span><h3>Climb over on floor ${reached}</h3>
    <p class="twRank">${icon('trophy')}${esc(towerRank(best))}<span class="twDim">· ${TOWER_DIFFS[dm]} · best ${best}</span>${newBest?`<span class="twNew">New best!</span>`:''}${flawlessRun?`<span class="twNew">Flawless!</span>`:''}</p>
    <div class="runStats twSum"><span><small>Floors cleared</small><b>${cleared}</b></span><span><small>Foes beaten</small><b>${r.beaten||0}</b></span><span><small>Flawless floors</small><b>${r.flawless||0}</b></span><span><small>Guardians</small><b>${r.guardians||0}</b></span></div>
+   ${towerRecent(r)}${towerDiffPick(r)}
    <button type="button" class="pri runGo" id="twStart">${icon('play')}Climb again</button></div>`;}
  return `<div class="morePage runPage towerPage">${head}${body}</div>`;}
 function bindTower(){const c=(id,f)=>{const e=$(id);if(e)e.onclick=f;};

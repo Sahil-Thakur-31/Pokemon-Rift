@@ -71,8 +71,10 @@ async function playTo(a,b,d=Infinity){
 }
 const same=(a,b,what)=>assert.equal(shot(a),shot(b),what);
 const gone=a=>until('opponent seen leaving',()=>a.state().gone);
+// Parts can run on their own (node scripts/test-online.js 1 mid2 …), so npm test runs them side by side: 1 2 3, mid1 mid2, third, loss, near, local.
+const PARTS=process.argv.slice(2),part=p=>!PARTS.length||PARTS.includes(p);
 async function main(){
- for(const fmt of (process.env.SKIP1?[]:[1,2,3])){
+ for(const fmt of [1,2,3].filter(f=>part(String(f)))){
   let {a,b,sa,sb,code}=await pair(fmt);
   assert.equal(a.state().S.n,fmt);
   assert.equal(Object.values(a.state().S.sides[0].kit).reduce((x,y)=>x+y,0),6,'The default bag holds six items');
@@ -119,7 +121,7 @@ async function main(){
   a.kill();b.kill();
  }
  // Moves that stop the turn in the middle (U-turn, Baton Pass, Revival Blessing…): only one player chooses, and closing the app right then is fine.
- for(const fmt of [1,2]){let {a,b,sb}=await pair(fmt,async(a,b)=>{a.setTeam([[251,'uturn','batonpass','futuresight','leechseed'],[923,'revivalblessing','voltswitch','closecombat'],[151,'uturn','batonpass','transform','encore'],[123,'uturn','batonpass','substitute'],[145,'voltswitch','uturn','roost'],[954,'revivalblessing','psychic','substitute']]);b.setTeam([[967,'shedtail','uturn','outrage'],[151,'voltswitch','batonpass','taunt','roost'],[149,'outrage','dragontail','fly'],[135,'voltswitch','batonpass','wish'],[251,'uturn','batonpass','perishsong','futuresight'],[110,'explosion','destinybond','sludgebomb']])});
+ for(const fmt of [1,2].filter(f=>part('mid'+f))){let {a,b,sb}=await pair(fmt,async(a,b)=>{a.setTeam([[251,'uturn','batonpass','futuresight','leechseed'],[923,'revivalblessing','voltswitch','closecombat'],[151,'uturn','batonpass','transform','encore'],[123,'uturn','batonpass','substitute'],[145,'voltswitch','uturn','roost'],[954,'revivalblessing','psychic','substitute']]);b.setTeam([[967,'shedtail','uturn','outrage'],[151,'voltswitch','batonpass','taunt','roost'],[149,'outrage','dragontail','fly'],[135,'voltswitch','batonpass','wish'],[251,'uturn','batonpass','perishsong','futuresight'],[110,'explosion','destinybond','sludgebomb']])});
   let mid=0,reopened=false;const t=Date.now();
   while(a.state().S.phase!=='over'||b.state().S.phase!=='over'){
    if(Date.now()-t>60000)throw Error('Stuck: '+JSON.stringify([a,b].map(x=>({sent:x.state().sent,busy:x.state().busy,live:x.state().live,d:x.state().S.d,need:x.state().S.need,acts:x.NET.game?.acts,op:x.NET.game?.g.peers().map(p=>[p.isMe,p.presence.acts])}))));
@@ -132,7 +134,7 @@ async function main(){
    await wait(2)}
   same(a,b,'same final state after mid-turn switches');assert(mid>2&&reopened,'mid-turn choices happened: '+mid+' '+reopened+' '+fmt);a.kill();b.kill()}
  // A stranger, or a player whose saved battle is gone, must not start a second battle in the same room.
- {const {a,b,code}=await pair(1);await playTo(a,b,2);
+ if(part('third')){const {a,b,code}=await pair(1);await playTo(a,b,2);
   const c=launch(store());await see(a,b,c);
   await c.joinGame(code,false);await until('third turned away',()=>!c.NET.game);assert.equal(c.state(),null);assert.match(c.html('#modalc'),/already started/);
   await playTo(a,b,4);same(a,b,'battle undisturbed by the third player');
@@ -140,9 +142,9 @@ async function main(){
   a.forfeit(a.state().me);await until('forfeit seen',()=>b.state().S.phase==='over');assert.equal(b.state().S.winner,1);
   assert.equal(a.savedBattle(),null);assert.equal(b.savedBattle(),null);a.kill();b.kill();c.kill()}
  // A bad network: a quarter of all packets get lost, and the battle still ends the same on both phones.
- {wifi.loss=.25;const {a,b}=await pair(2);await playTo(a,b);same(a,b,'same final state with lost packets');wifi.loss=0;a.kill();b.kill()}
+ if(part('loss')){wifi.loss=.25;const {a,b}=await pair(2);await playTo(a,b);same(a,b,'same final state with lost packets');wifi.loss=0;a.kill();b.kill()}
  // Players nearby, profiles, challenges and friends.
- {const sa=store(),sb=store();let a=launch(sa),b=launch(sb);for(const x of [a,b])x.setCfg({fmt:1,speed:.15});
+ if(part('near')){const sa=store(),sb=store();let a=launch(sa),b=launch(sb);for(const x of [a,b])x.setCfg({fmt:1,speed:.15});
   await see(a,b);
   for(const x of [a,b])assert.match(other(x===a?b:a,x).nm,/^Guest [0-9A-F]{4}$/,'a player with no name is listed as a guest');
   assert.equal(other(b,a).nm,'Guest '+JSON.parse(sa.getItem('ca6_guestTag')),'the guest name is the one stored on their device');
@@ -182,7 +184,7 @@ async function main(){
   assert.equal(a.PEER,ida,'same player after reopening');assert.equal(a.myBattles().length,battles);assert.equal(a.myFriends().length,1);
   a.kill();b.kill();c.kill()}
  // The team and rules are saved on the device.
- {const s=store();let x=launch(s);x.setTeam([[6,'flamethrower','airslash','dragonpulse','roost'],[9,'surf','icebeam','flashcannon','protect'],[3,'gigadrain','sludgebomb','earthquake','synthesis'],[25,'thunderbolt','surf','irontail','quickattack'],[143,'bodyslam','rest','sleeptalk','earthquake'],[149,'outrage','extremespeed','earthquake','firepunch']]);
+ if(part('local')){const s=store();let x=launch(s);x.setTeam([[6,'flamethrower','airslash','dragonpulse','roost'],[9,'surf','icebeam','flashcannon','protect'],[3,'gigadrain','sludgebomb','earthquake','synthesis'],[25,'thunderbolt','surf','irontail','quickattack'],[143,'bodyslam','rest','sleeptalk','earthquake'],[149,'outrage','extremespeed','earthquake','firepunch']]);
   x.setCfg({lvl:50,fmt:2,me:'Brock',rival:'Gary'});x.saveLocal();const team=JSON.stringify(x.snapshot().team);x.kill();x=launch(s);
   assert.equal(JSON.stringify(x.snapshot().team),team,'team kept');assert.deepEqual([x.snapshot().cfg.lvl,x.snapshot().cfg.fmt,x.snapshot().cfg.me,x.snapshot().cfg.rival],[50,2,'Brock','Gary'],'rules kept');
   // Damaged saves fall back to the defaults.
@@ -192,6 +194,7 @@ async function main(){
   s.setItem('ca6_online',JSON.stringify({v:'old',url:'lan',at:Date.now(),log:[],teams:[]}));assert.equal(x.savedBattle(),null);
   s.setItem('ca6_online',JSON.stringify({v:x.BATTLE_VERSION,url:'ws://192.168.1.5:8080/ws',at:Date.now(),log:[],teams:[]}));assert.equal(x.savedBattle(),null);
   x.kill()}
+ if(PARTS.length)return console.log('PASS – nearby: '+PARTS.join(', '));
  console.log('PASS – nearby single, double and triple battles: rejoin after closing the app (guest and host, also in the middle of a turn), Wi-Fi drop-outs, lost packets, third player, forfeit, players nearby, names, profiles, challenges, declines, battle records, friends and local saves.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{for(const a of [...running])a.kill()});
