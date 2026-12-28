@@ -57,6 +57,8 @@ function cleanBag(kit,cap){const out={};let n=0;for(const [k,v] of Object.entrie
 function newBattle(cfg,teams,names,seed,bags){
  // Pokémon the rules switch off (Legendary, Mega…) sit out and the bench fills in. A side with nobody allowed keeps its team: the screens stop that before a battle starts.
  if(cfg.ban?.length)teams=teams.map(t=>{const ok=t.filter(b=>SP[b.sp]&&spAllowed(SP[b.sp],cfg.ban));return ok.length?ok:t});
+ // Official stats: base stats and types changed in the team builder don't count.
+ if(cfg.std)teams=teams.map(t=>t.map(b=>SP[b.sp]?{...b,bs:[...SP[b.sp].bs],ty:[...SP[b.sp].ty]}:b));
  const size=Math.min(...teams.map(t=>Math.min(cfg.size,t.length))),n=clamp(cfg.fmt|0||1,1,Math.min(3,size));
  const S={cfg,n,r:seed|0,turn:1,d:0,phase:'lead',rift:null,surge:null,need:[true,true],weather:{k:null,left:0},terrain:{k:null,left:0},room:0,grav:0,magic:0,wonder:0,mud:0,wsp:0,flock:0,field:cfg.start,bag:[],fieldKOs:{},winner:null,
   sides:teams.map((t,i)=>({name:names[i],team:t.slice(0,cfg.size).map(b=>mkMon(b,cfg.lvl)),on:Array(n).fill(-1),hz:{rocks:0,spikes:0,tspikes:0,web:0},scr:{reflect:0,light:0,veil:0},tw:0,mist:0,safe:0,lucky:0,fire:0,rainbow:0,swamp:0,
@@ -505,7 +507,7 @@ function runTurn(S,ev){
   if(a.qc)ev.push({k:'msg',s:`${N(m)}'s Quick Claw let it move first!`,c:col(p)});
   if(a.k==='switch'){if(sd.on.includes(a.to)||sd.team[a.to].fainted)continue;chase(S,p,ev);if(m.fainted)continue;switchOut(S,p,ev);switchIn(S,p,a.to,ev,false);sd.lastSw=S.turn;act(S,p).inT=S.turn;
    // Only a move the player could have seen coming counts: announced by the rival, used before, or of the attacker's own type.
-   if(live(S,p))for(const q of foes(S,p,false)){const f=act(S,q),x=willMove(S,q),mv=x&&actMove(f,x.a),known=mv&&(S.ai&&S.cfg.reveal||(f.usedMv||[]).includes(mv.id)||(f.ill?f.ill.ty:f.ty).includes(mv.t));if(known&&mv.c!=='X'&&mv.t>=0&&eff(mv.t,act(S,p).ty)>=2)sd.mis.push({t:S.turn,w:2,s:`Switched ${act(S,p).name} straight into a super-effective ${mv.n}`})}}
+   if(live(S,p))for(const q of foes(S,p,false)){const f=act(S,q),x=willMove(S,q),mv=x&&actMove(f,x.a),known=mv&&(S.ai&&S.cfg.reveal||(f.usedMv||[]).includes(mv.id)||(f.ill?f.ill.ty:f.ty).includes(mv.t));if(known&&mv.c!=='X'&&mv.t>=0&&effNow(S,mv.t,act(S,p).ty)>=2)sd.mis.push({t:S.turn,w:2,s:`Switched ${act(S,p).name} straight into a super-effective ${mv.n}`})}}
   else if(a.k==='item')useItem(S,p,a,ev);
   else if(a.k==='move'){const sb=sxSnap(S);useMove(S,p,a,ev);sxCredit(S,p,sb);m.acts++;for(const k of['focusing','beak','shell'])delete m.v[k]}
   if(S.wait&&S.wait.kind!=='revive'&&!live(S,S.wait.p))S.wait=null}
@@ -655,13 +657,33 @@ function estDmg(S,as,ds,mvid,spread){const mv=MV[mvid];if(mv.c==='X')return 0;co
 function withActive(S,p,i,fn){const sd=S.sides[sideOf(p)],k=slotOf(p),old=sd.on[k];sd.on[k]=i;try{return fn()}finally{sd.on[k]=old}}
 function threat(S,fp,tp){const f=act(S,fp);if(!f||f.fainted||f.recharging)return 0;return Math.max(0,...f.mv.map(x=>SLOW_HITS.has(MV[x].key)?0:estDmg(S,fp,tp,x)))}
 const maxThreat=(S,tp)=>Math.max(0,...foes(S,tp,false).map(f=>threat(S,f,tp)));
-function matchup(S,p,i){return withActive(S,p,i,()=>{const me=act(S,p),fs=foes(S,p,false);if(!fs.length)return me.hp/me.maxhp;const out=Math.max(0,...fs.flatMap(f=>me.mv.map(x=>estDmg(S,p,f,x))));const inc=maxThreat(S,p);const fast=fs.every(f=>speed(S,p)>speed(S,f))?.15:0;return out-inc*.9+fast+me.hp/me.maxhp*.2})}
+function matchup(S,p,i){return withActive(S,p,i,()=>{const me=act(S,p),fs=foes(S,p,false);if(!fs.length)return me.hp/me.maxhp;const out=Math.max(0,...fs.flatMap(f=>me.mv.map(x=>estDmg(S,p,f,x))));const inc=maxThreat(S,p);const fast=fs.every(f=>speed(S,p)>speed(S,f)!==twisted(S))?.15:0;return out-inc*.9+fast+me.hp/me.maxhp*.2})}
 function bestBench(S,p,taken){let b=-1,bv=-1e9;for(const i of bench(S,sideOf(p)).filter(i=>!taken.has(i))){const v=matchup(S,p,i);if(v>bv){bv=v;b=i}}return b}
 function aiChoose(S,s){const sd=S.sides[s],diff=S.cfg.diff,taken=new Set(),wrap=list=>S.n===1?list[0]:{k:'multi',a:list};
- if(S.phase==='lead'){const c=sd.team.map((_,i)=>i);if(diff==='easy')for(let i=c.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[c[i],c[j]]=[c[j],c[i]]}return wrap(c.slice(0,S.n).map(to=>({k:'switch',to})))}
+ if(S.phase==='lead'){const c=sd.team.map((_,i)=>i);if(diff==='easy')for(let i=c.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[c[i],c[j]]=[c[j],c[i]]}
+  // A trainer with a plan keeps its order. Others look at the other team and start with whoever suits it: always on Hard, roughly on Normal.
+  else if(!sd.style){const v=c.map(i=>leadValue(S,s,i)+Math.random()*(diff==='hard'?.15:1.2));c.sort((a,b)=>v[b]-v[a])}
+  return wrap(c.slice(0,S.n).map(to=>({k:'switch',to})))}
  if(S.phase==='replace'){const open=openSlots(S,s);return wrap(Array.from({length:S.n},(_,k)=>{if(!open.includes(k))return{k:'pass'};const p=posOf(s,k),c=choices(S,s).filter(i=>!taken.has(i));if(!c.length)return{k:'pass'};
   let to;if(S.wait?.kind==='revive')to=c.sort((a,b)=>sd.team[b].sx.ko-sd.team[a].sx.ko||sd.team[b].sx.out-sd.team[a].sx.out)[0];else if(diff==='easy')to=c[Math.floor(Math.random()*c.length)];else to=bestBench(S,p,taken);taken.add(to);return{k:'switch',to}}))}
- return wrap(Array.from({length:S.n},(_,k)=>{const p=posOf(s,k);if(!live(S,p))return{k:'pass'};const a=aiSlot(S,p,taken);if(a.k==='switch')taken.add(a.to);if(a.k==='item')taken.add('item'+a.id);return a}))}
+ // plan: the damage partners already mean to do to each foe, so two Pokémon don't both finish the same one.
+ const plan={};return wrap(Array.from({length:S.n},(_,k)=>{const p=posOf(s,k);if(!live(S,p))return{k:'pass'};const a=aiSlot(S,p,taken,plan);if(a.k==='switch')taken.add(a.to);if(a.k==='item')taken.add('item'+a.id);return a}))}
+// How well a Pokémon starts a battle: what its attacks do to the other team against what theirs do to it, by type and speed.
+function leadValue(S,s,i){const m=S.sides[s].team[i],F=S.sides[1-s].team;let v=0;const hit=(a,d)=>Math.max(0,...a.mv.map(x=>MV[x]).filter(y=>y.c!=='X').map(y=>eff(y.t,d.ty)*(a.ty.includes(y.t)?1.5:1)*Math.min(120,y.p||60)/100*(y.c==='P'?a.st[1]/d.st[2]:a.st[3]/d.st[4])));
+ for(const f of F)v+=Math.min(2.5,hit(m,f))-Math.min(2.5,hit(f,m))+(m.st[5]>f.st[5]?.3:0);return v/F.length+(m.mv.some(x=>MV[x].e.hz)?.4:0)}
+// Would this move do nothing to that target, whatever the dice say? (Type immunity of attacks is part of the damage estimate.)
+function aiBlocked(S,p,q,mv){if(q==null||q===p||!live(S,q))return false;const m=act(S,p),d=act(S,q),mb=breaker(m,mv),da=mb?'':d.ability,X=mv.c==='X',e=mv.e,ally=sideOf(q)===sideOf(p),pri=priority(m,mv,S);
+ if(pri>0&&!ally&&(S.terrain.k==='psychic'&&grounded(d,S)||!mb&&[d,...allies(S,q).map(x=>act(S,x))].some(x=>['dazzling','armortail','queenlymajesty'].includes(x.ability))))return true;
+ if(e.sound&&da==='soundproof'||e.bullet&&da==='bulletproof'||e.wind&&da==='windrider'||e.powder&&(d.ty.includes(4)||da==='overcoat'))return true;
+ const t=moveType(S,m,mv).type;if(t>=0&&absorbType[da]===t&&(!X||e.st||e.tb))return true;
+ if(!X)return false;
+ return da==='goodasgold'||e.rf&&(da==='magicbounce'||!!d.v.coat)||d.v.sub&&!subSafe(m,mv)||m.ability==='prankster'&&!ally&&d.ty.includes(15)||mv.key==='thunderwave'&&effOf(S,m,d,mv,t,da)===0||!!(e.st||e.cf||mv.key==='yawn')&&guarded(S,q,m)}
+// What a status condition is worth against this Pokémon right now.
+function stWorth(S,st,p,q){const f=act(S,q),phys=f.mv.filter(x=>MV[x].c==='P').length,spec=f.mv.filter(x=>MV[x].c==='S').length,hp=f.hp/f.maxhp;
+ if(f.ability==='magicguard'&&st!=='par'&&st!=='slp'&&st!=='frz'||['guts','quickfeet','marvelscale'].includes(f.ability)&&st!=='slp'||f.ability==='poisonheal'&&PSN.includes(st)||f.mv.some(x=>MV[x].key==='rest')&&st!=='slp')return .08;
+ return st==='slp'||st==='frz'?.85:st==='par'?(speed(S,q)>speed(S,p)?.62:.5):st==='brn'?(phys>spec?.65:hp>.6?.5:.3):st==='tox'?(hp>.5?.6:.35):hp>.5?.5:.3}
+// What raising its own stats brings: only the stats its moves use, less each time, and little for evasion.
+function sbWorth(me,sb,fast){const has=c=>me.mv.some(i=>MV[i].c===c);let v=0;for(const k in sb){const n=sb[k];if(n<=0||me.bo[k]>=4)continue;const w=k==='atk'?(has('P')?.34:0):k==='spa'?(has('S')?.34:0):k==='spe'?(fast?.1:.3):k==='def'||k==='spd'?.17:.08;v+=w*Math.min(3,n)*Math.max(.25,1-me.bo[k]*.25)}return Math.min(.85,v)}
 // Attacks that don't hurt this turn, or only under a condition the rival can't count on.
 const SLOW_HITS=new Set(['futuresight','doomdesire','bide','counter','mirrorcoat','metalburst','comeuppance','shelltrap','finalgambit']);
 // How much of an attack's value is left once its conditions are considered (0 = it would fail).
@@ -694,6 +716,8 @@ const AI_ST={
  refresh:x=>['brn','par','psn','tox'].includes(x.me.status)?.4:0,takeheart:x=>x.me.status?.6:x.safe&&x.me.bo.spa<3?.6:.05,copycat:()=>.12,metronome:()=>.2,mirrormove:()=>.1,naturepower:()=>.3,assist:()=>.12,splash:()=>0,celebrate:()=>0,holdhands:()=>0,happyhour:()=>0,
  nightmare:x=>asleep(x.foe)&&!x.foe.v.night?.5:0,transform:x=>x.me.original?0:.6,mimic:()=>.05,soak:()=>.04,imprison:()=>.03,recycle:x=>x.me.it==='none'&&x.me.lastItem?.3:0,speedswap:x=>x.fast?0:.25,tarshot:x=>x.foe.v.tar?0:.1,captivate:()=>.1,venomdrench:x=>PSN.includes(x.foe.status)?.4:0,simplebeam:()=>.03,gastroacid:()=>.05,worryseed:()=>.04,
  spite:()=>.03,electrify:()=>.02,powder:()=>.03,magiccoat:()=>.03,snatch:()=>.03,grudge:()=>.02,embargo:()=>.03,healblock:()=>.04,acupressure:()=>.2,corrosivegas:x=>x.foe.it==='none'?0:.1};
+// Type match-up as it stands right now: an Inverse Rift turns the chart around.
+const effNow=(S,at,types)=>S.surge?.k==='inverse'?types.reduce((m,t)=>at<0||t<0?m:m*(CH[at][t]===0?2:1/CH[at][t]),1):eff(at,types);
 // How a trainer's style shifts the worth of a move (rivals with a personality, and ghosts of friends).
 function styleBias(S,st,mv,x){if(!mv)return 0;const X=mv.c==='X',e=mv.e;switch(st.k){
  case'allout':return X?(e.sb&&x.safe&&x.hpF>.7?-.05:-.35):.12;
@@ -704,48 +728,84 @@ function styleBias(S,st,mv,x){if(!mv)return 0;const X=mv.c==='X',e=mv.e;switch(s
  case'room':return mv.key==='trickroom'&&!S.room?.65:0;
  case'ghost':return Math.min(.3,(st.fav?.[mv.key]||0)*.35);
  default:return 0}}
-function aiSlot(S,p,taken){const s=sideOf(p),sd=S.sides[s],diff=S.cfg.diff,me=act(S,p),moves=legalMoves(S,p);if(moves[0].forced||me.cmd)return moves[0];
- const fs=foes(S,p,false);if(!fs.length)return moves[0];
+function aiSlot(S,p,taken,plan={}){const r=aiRank(S,p,taken,plan);if(r.done)return r.done;
+ const a=r.sw||r.scored[0].a;if(!r.sw&&r.scored[0].hit)for(const[q,y]of r.scored[0].hit)plan[q]=(plan[q]||0)+y;return a}
+// Every action of one Pokémon with its worth, best first (scored), and the switch it would rather make (sw). done: nothing to decide.
+function aiRank(S,p,taken,plan={}){const s=sideOf(p),sd=S.sides[s],diff=S.cfg.diff,me=act(S,p),moves=legalMoves(S,p);if(moves[0].forced||me.cmd)return{done:moves[0]};
+ const fs=foes(S,p,false);if(!fs.length)return{done:moves[0]};
  const main=fs.reduce((b,q)=>threat(S,q,p)>threat(S,b,p)?q:b,fs[0]),foe=act(S,main);
  const myFast=fs.every(q=>speed(S,p)>speed(S,q))!==twisted(S);const inc=maxThreat(S,p);const hpF=me.hp/me.maxhp;
  const locked=swLocked(S,s,p),pals=allies(S,p,true);
  // Bag: heal a Pokémon in danger, cure a nasty status.
  if(S.cfg.bag&&diff!=='easy'){const k=sd.kit,i=sd.on[slotOf(p)];const has=id=>k[id]>0&&!taken.has('item'+id)&&itemOK(S,s,id,i);
-  if(hpF<.35&&inc<.5){const id=['maxpotion','fullrestore','hyperpotion','superpotion','sitrusberry','potion','oranberry'].find(has);if(id)return{k:'item',id,on:i}}
-  if(['slp','frz','tox','brn'].includes(me.status)&&hpF>.5&&inc<.35){const id=['fullheal','lumberry',{slp:'chestoberry',frz:'aspear',brn:'rawst',tox:'pecha'}[me.status]].find(has);if(id)return{k:'item',id,on:i}}
-  const dead=sd.team.map((m,j)=>j).filter(j=>sd.team[j].fainted);if(dead.length&&inc<.25&&hpF>.6){const id=['maxrevive','revive'].find(id=>k[id]>0&&!taken.has('item'+id));if(id)return{k:'item',id,on:dead.sort((a,b)=>sd.team[b].sx.ko-sd.team[a].sx.ko)[0]}}}
+  if(hpF<.35&&inc<.5){const id=['maxpotion','fullrestore','hyperpotion','superpotion','sitrusberry','potion','oranberry'].find(has);if(id)return{done:{k:'item',id,on:i}}}
+  if(['slp','frz','tox','brn'].includes(me.status)&&hpF>.5&&inc<.35){const id=['fullheal','lumberry',{slp:'chestoberry',frz:'aspear',brn:'rawst',tox:'pecha'}[me.status]].find(has);if(id)return{done:{k:'item',id,on:i}}}
+  const dead=sd.team.map((m,j)=>j).filter(j=>sd.team[j].fainted);if(dead.length&&inc<.25&&hpF>.6){const id=['maxrevive','revive'].find(id=>k[id]>0&&!taken.has('item'+id));if(id)return{done:{k:'item',id,on:dead.sort((a,b)=>sd.team[b].sx.ko-sd.team[a].sx.ko)[0]}}}}
  const x={S,p,t:main,me,foe,sd,hpF,inc,fast:myFast,safe:inc<.35,locked,bench:bench(S,s).length,pal:pals.length?act(S,pals[0]):null,sick:sd.team.some(m=>!m.fainted&&m.status),weak:sd.team.some((m,i)=>!m.fainted&&!sd.on.includes(i)&&(m.status||m.hp*2<m.maxhp)),foeUp:ups(foe)};
- const scored=moves.map(a=>{if(a.i<0)return{a,v:.1};const mv=MV[me.mv[a.i]];let v,t=main;
+ const left=q=>Math.max(0,act(S,q).hp/act(S,q).maxhp-(plan[q]||0)),choice=CHOICE.has(held(S,me));
+ const scored=moves.map(a=>{if(a.i<0)return{a,v:.1,d:.1};const mv=MV[me.mv[a.i]];let v,t=main,dmg=0,hits=[],dead=false;
   if(mv.c!=='X'){const tg=mv.tg||'n';let d;
-   if(tg==='F'||tg==='A'){const hit=positions(S).filter(q=>q!==p&&live(S,q)&&adj(S,p,q)&&!act(S,q).cmd&&(tg==='A'||sideOf(q)!==s));const spread=hit.length>1;d=0;for(const q of hit){const y=estDmg(S,p,q,me.mv[a.i],spread);d+=sideOf(q)===s?-y*1.5:Math.min(y,act(S,q).hp/act(S,q).maxhp)}}
-   else{let best=-1;for(const q of (S.n>1&&aimable(S,p,mv).length?aimable(S,p,mv).filter(q=>sideOf(q)!==s):[main])){const y=estDmg(S,p,q,me.mv[a.i]),f=act(S,q).hp/act(S,q).maxhp,val=Math.min(y,f)+(y>=f?1:0);if(val>best){best=val;t=q;d=y}}if(best<0)d=0}
-   const foeF=act(S,t)?act(S,t).hp/act(S,t).maxhp:1,now=!SLOW_HITS.has(mv.key);v=Math.min(d,foeF)*1.2;if(d>=foeF&&now){v+=1;if(myFast||mv.pr>0)v+=.6}
+   if(tg==='F'||tg==='A'){const hit=positions(S).filter(q=>q!==p&&live(S,q)&&adj(S,p,q)&&!act(S,q).cmd&&(tg==='A'||sideOf(q)!==s));const spread=hit.length>1;d=0;for(const q of hit){const y=aiBlocked(S,p,q,mv)?0:estDmg(S,p,q,me.mv[a.i],spread);d+=sideOf(q)===s?-y*1.5:Math.min(y,left(q));if(sideOf(q)!==s)hits.push([q,y])}}
+   else{let best=-1;for(const q of (S.n>1&&aimable(S,p,mv).length?aimable(S,p,mv).filter(q=>sideOf(q)!==s):[main])){const y=aiBlocked(S,p,q,mv)?0:estDmg(S,p,q,me.mv[a.i]),f=left(q),val=f<=0?y*.05:Math.min(y,f)+(y>=f?1:0);if(val>best){best=val;t=q;d=f<=0?y*.05:y}}if(best<0)d=0;else hits.push([t,d])}
+   dmg=d;const foeF=act(S,t)?left(t)||1:1,now=!SLOW_HITS.has(mv.key);v=Math.min(d,foeF)*1.2;if(d>=foeF&&now){v+=1;if(myFast||mv.pr>0)v+=.6}
    if(mv.e.rc)v-=d*mv.e.rc*.5;if(mv.e.dr)v+=Math.min(d,foeF)*mv.e.dr*.4;if(mv.e.sb&&(mv.e.sb.spa<0||mv.e.sb.atk<0||mv.e.sb.def<0))v-=.08;
-   if(mv.e.piv){if(locked)v-=.4;else v+=.05}if(mv.e.st&&canStatus(S,t,mv.e.st[0],me))v+=mv.e.st[1]/100*.25;v*=aiCatch(S,p,t,mv,x)}
+   if(mv.e.piv){if(locked)v-=.4;else v+=.05}if(mv.e.st&&d>0&&canStatus(S,t,mv.e.st[0],me))v+=mv.e.st[1]/100*.25;v*=aiCatch(S,p,t,mv,x)}
   else{v=.05;const safe=x.safe,h=AI_ST[mv.key];
-   if(mv.e.sb){const k=Object.keys(mv.e.sb);const room=k.every(y=>me.bo[y]<4);v=safe&&room&&hpF>.6?.75:.02}
+   if(mv.e.sb)v=hpF>.6&&(safe||inc<hpF*.45)?sbWorth(me,mv.e.sb,myFast)*(safe?1:.6):.02;
    if(mv.e.tb)v=sideOf(main)!==s&&Object.keys(mv.e.tb).some(y=>foe.bo[y]>-2)&&!foe.v.sub?.2:.02;
    if(mv.e.hl)v=hpF<.5&&inc<mv.e.hl?.9:.0;
-   if(mv.e.st)v=canStatus(S,main,mv.e.st[0],me)&&!foe.v.sub&&!(mv.e.powder&&foe.ty.includes(4))&&!(mv.key==='thunderwave'&&foe.ty.includes(8))?(.55+(mv.e.st[0]==='slp'?.3:0)):0;
+   if(mv.e.st)v=canStatus(S,main,mv.e.st[0],me)&&!foe.v.sub&&!(mv.e.powder&&foe.ty.includes(4))&&!(mv.key==='thunderwave'&&foe.ty.includes(8))?stWorth(S,mv.e.st[0],p,main)*(mv.a?Math.max(.55,mv.a/100):1):0;
    if(mv.e.cf)v=foe.conf||foe.ability==='owntempo'||foe.v.sub?0:.35;if(mv.e.att)v=foe.att||foe.g==='N'||me.g==='N'||foe.g===me.g?0:.3;
    if(mv.e.drag)v=foe.v.ingrain?0:x.foeUp>=2&&bench(S,1-s).length?.8:.05;
    if(mv.e.hz){const z=S.sides[1-s].hz[mv.e.hz];v=z===0&&alive(S,1-s)>3?.7:.05;if(z>={rocks:1,spikes:3,tspikes:2,web:1}[mv.e.hz])v=0;if(S.cfg.rotate&&S.cfg.clearHz&&S.turn%S.cfg.every===0)v=.02}
    if(mv.e.wx)v=S.weather.k===mv.e.wx?0:me.mv.some(y=>(mv.e.wx==='sun'&&MV[y].t===1)||(mv.e.wx==='rain'&&MV[y].t===2))?.5:.1;
    if(mv.e.tr)v=S.terrain.k===mv.e.tr?0:.3;if(mv.e.scr)v=sd.scr[mv.e.scr]?0:.45;if(mv.e.pro)v=stallCount(S,me)?0:(foe.charge!==-1||S.sides[s].fut?.[slotOf(p)]?.t===S.turn?.9:.08);
    if(h)v=h(x);if(['healpulse','floralhealing','dragoncheer','instruct','afteryou','acupressure','purify'].includes(mv.key)&&pals.length)t=pals[0];
-   if(!myFast&&inc>=hpF&&mv.key!=='destinybond')v*=.2}
-  const v0=v;if(diff==='easy')v=v*.4+Math.random()*.6;else if(diff==='normal')v+=Math.random()*.15;else v+=Math.random()*.04;return{a:{...a,...(S.n>1&&aimable(S,p,mv).length?{t}:{})},v,b:v0}});
+   if(!myFast&&inc>=hpF&&mv.key!=='destinybond')v*=.2;
+   // Choice items lock their holder into what it picks: a status move is rarely worth that.
+   if(choice&&!['trick','switcheroo','partingshot'].includes(mv.key))v*=.3;
+   if(!['S','L','P','Y'].includes(mv.tg||'n')&&aiBlocked(S,p,t,mv)){v=0;dead=true}}
+  const v0=v;if(diff==='easy')v=v*.4+Math.random()*.6;else if(diff==='normal')v+=Math.random()*.15;else v+=Math.random()*.04;if(dead)v-=.6;return{a:{...a,...(S.n>1&&aimable(S,p,mv).length?{t}:{})},v,b:v0,d:dmg,hit:hits}});
  // A personality only leans towards moves that do something right now (no Recover at full health, no rocks already up).
  const st=sd.style;if(st)for(const o of scored)if(o.a.i>=0&&(o.b==null||o.b>.03))o.v+=styleBias(S,st,MV[me.mv[o.a.i]],{...x,s});
- scored.sort((x,y)=>y.v-x.v);const pick=scored[0].a;
+ scored.sort((x,y)=>y.v-x.v);const out={scored,sw:null,x};
  // An all-out attacker never switches by choice. A ghost switches about as often as the trainer it copies.
- if(st?.k==='allout')return pick;
- if(st?.k==='ghost'&&!locked&&S.turn>1&&scored[0].v<1.4){const sw=legalSwitches(S,p).filter(i=>!taken.has(i));if(sw.length&&Math.random()<(hpF<.35?st.low:st.sw*.7)){let b=-1,bv=-1e9;for(const i of sw){const v=-withActive(S,p,i,()=>maxThreat(S,p))+matchup(S,p,i)*.5;if(v>bv){bv=v;b=i}}if(b>=0)return{k:'switch',to:b}}}
+ if(st?.k==='allout')return out;
+ if(st?.k==='ghost'&&!locked&&S.turn>1&&scored[0].v<1.4){const sw=legalSwitches(S,p).filter(i=>!taken.has(i));if(sw.length&&Math.random()<(hpF<.35?st.low:st.sw*.7)){let b=-1,bv=-1e9;for(const i of sw){const v=-withActive(S,p,i,()=>maxThreat(S,p))+matchup(S,p,i)*.5;if(v>bv){bv=v;b=i}}if(b>=0){out.sw={k:'switch',to:b};return out}}}
  // switching
  if(diff!=='easy'&&!locked&&legalSwitches(S,p).length){const killable=inc>=hpF*.95&&!myFast;const bestOut=scored[0].v;
   if((killable&&bestOut<1)||(me.bo.atk<=-2&&me.mv.every(x=>MV[x].c!=='S'))||me.perish===1||me.v.yawn===1&&canStatus(S,p,'slp',me)){let b=-1,bv=-1e9;for(const i of legalSwitches(S,p).filter(i=>!taken.has(i))){const v=withActive(S,p,i,()=>maxThreat(S,p));const sc=-v+matchup(S,p,i)*.5;if((v<.45||me.perish===1)&&sc>bv){bv=sc;b=i}}
-   if(b>=0)return{k:'switch',to:b}}}
- return pick}
+   if(b>=0)out.sw={k:'switch',to:b}}
+  // Nothing it can do here matters, or the match-up is clearly lost: let someone else take over. Not straight after coming in,
+  // and not when it is nearly down (the free switch after it faints is worth more).
+  else if(hpF>.25&&bestOut<1&&S.turn-(me.inT??-9)>1){const hurt=Math.max(0,...scored.map(o=>o.d||0)),stuck=hurt<.06&&bestOut<.3,bad=inc>=.34&&hurt<inc*.7&&bestOut<.55;
+   if(stuck||bad){const now=matchup(S,p,sd.on[slotOf(p)]);let b=-1,bv=-1e9;for(const i of legalSwitches(S,p).filter(i=>!taken.has(i))){const v=matchup(S,p,i)-withActive(S,p,i,()=>maxThreat(S,p))*.4;if(v>bv){bv=v;b=i}}
+    if(b>=0&&bv-now>(stuck?.1:diff==='hard'?.35:.6))out.sw={k:'switch',to:b}}}}
+ return out}
+// ---------- Hard: thinking a turn ahead ----------
+// The Hard rival plays its best few options through against what the player is likely to do, with the real
+// rules, and takes the one that leaves it best off. It never looks at the choice the player actually made.
+function aiValue(S,s){if(S.phase==='over')return S.winner===s?9:S.winner===-1?0:-9;let v=0;
+ S.sides.forEach((sd,k)=>{let x=0;for(const m of sd.team)if(!m.fainted)x+=.45+m.hp/m.maxhp*(m.status?.88:1);const up=sd.team.filter(m=>!m.fainted).length-1;x-=(sd.hz.rocks*.05+sd.hz.spikes*.04+sd.hz.tspikes*.03+sd.hz.web*.03)*up;x+=.05*((sd.scr.reflect>0)+(sd.scr.light>0)+(sd.scr.veil>0)*2);
+  for(let j=0;j<S.n;j++){const m=act(S,posOf(k,j));if(m&&!m.fainted)x+=.05*Object.values(m.bo).reduce((a,n)=>a+n,0)*(m.hp/m.maxhp)-(m.v.seed?.12:0)-(m.conf>0?.06:0)}v+=k===s?x:-x});
+ for(let j=0;j<S.n;j++){const a=posOf(s,j),b=foeOf(S,a);if(!live(S,a)||b<0)continue;const A=act(S,a),D=act(S,b),mine=Math.min(threat(S,a,b),D.hp/D.maxhp),theirs=Math.min(threat(S,b,a),A.hp/A.maxhp),fast=speed(S,a)>speed(S,b)!==twisted(S);v+=(mine-theirs)*.45+(fast?.08:-.08)+(fast&&mine>=D.hp/D.maxhp?.3:!fast&&theirs>=A.hp/A.maxhp?-.3:0)}
+ return v}
+function aiThink(S,s){const st=S.sides[s].style;if(S.cfg.diff!=='hard'||S.phase!=='choose'||st?.k==='ghost'||!foes(S,posOf(s,0),false).length)return aiChoose(S,s);
+ // Each Pokémon's best few options; in double and triple battles, the combinations of them.
+ const slots=Array.from({length:S.n},(_,k)=>posOf(s,k)),keep=S.n===1?3:S.n===2?3:2;let bag=false;
+ const opts=slots.map(p=>{if(!live(S,p))return[{a:{k:'pass'},v:0}];const r=aiRank(S,p,new Set());if(r.done){if(r.done.k==='item')bag=true;return[{a:r.done,v:1}]}
+  const l=r.scored.filter(o=>o.a.i>=0).slice(0,keep).map(o=>({a:o.a,v:o.v}));if(!l.length)l.push({a:r.scored[0].a,v:0});
+  if(st?.k!=='allout'&&!r.x.locked){const sw=(S.n===1?legalSwitches(S,p).map(i=>({i,v:matchup(S,p,i)})).sort((a,b)=>b.v-a.v).slice(0,2).map(o=>o.i):[]);if(r.sw&&!sw.includes(r.sw.to))sw.push(r.sw.to);for(const i of sw)l.push({a:{k:'switch',to:i},v:r.sw?.to===i?r.scored[0].v+.1:0})}return l});
+ if(bag&&S.n>1)return aiChoose(S,s);
+ let cand=[{a:[],v:0}];for(const o of opts)cand=cand.flatMap(c=>o.filter(x=>x.a.k!=='switch'||!c.a.some(y=>y.k==='switch'&&y.to===x.a.to)).map(x=>({a:[...c.a,x.a],v:c.v+Math.min(1,x.v)})));
+ if(cand.length<2)return aiChoose(S,s);if(cand.length>14)cand=cand.sort((a,b)=>b.v-a.v).slice(0,14);
+ // The player's likely answers: the best-looking one, and in single battles the hardest hit if that is another.
+ const base={...S.cfg,crit:false,rolls:false},replies=[{k:'pass'}];
+ if(S.need[1-s]){replies[0]=aiChoose(S,1-s);if(S.n===1&&live(S,posOf(1-s,0))){const q=aiRank(S,posOf(1-s,0),new Set());if(!q.done){const top=replies[0],hard=[...q.scored].sort((a,b)=>(b.d||0)-(a.d||0))[0].a;if(top.k!=='move'||hard.i!==top.i)replies.push(hard)}}}
+ for(const c of cand){let sum=0,n=0;const mine=S.n===1?c.a[0]:{k:'multi',a:c.a};replies.forEach((rep,j)=>{const w=j?.6:1;for(const seed of S.n===1?[1,2,3,4]:[1,2,3]){try{const x=structuredClone(S);x.cfg=base;x.r=(x.r^Math.imul(seed*7919+j,0x9E3779B1))|0;const acts=[];acts[s]=structuredClone(mine);acts[1-s]=structuredClone(rep);step(x,acts);
+   for(let g=0;g<4&&x.phase==='replace';g++)step(x,[0,1].map(k=>x.need[k]?aiChoose(x,k):{k:'pass'}));sum+=aiValue(x,s)*w;n+=w}catch{}}});
+  c.t=(n?sum/n:-99)+c.v*.18-.06*c.a.filter(a=>a.k==='switch').length}
+ const best=cand.sort((a,b)=>b.t-a.t)[0];return S.n===1?best.a[0]:{k:'multi',a:best.a}}
 
 // ===================== NARRATION =====================
 const pick=a=>a[Math.floor(Math.random()*a.length)];

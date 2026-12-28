@@ -785,7 +785,7 @@ function avoids(S,p,q,mv,mt,ev,o,ctx){const m=act(S,p),d=act(S,q),s=sideOf(p),t=
   else if(da==='flashfire')d.flash=true;else boost(S,q,da==='motordrive'?{spe:1}:da==='sapsipper'?{atk:1}:{spa:1},ev);return true}
  // Immunities.
  // A mistake only if the immunity was on show: the types the player saw, or an ability that had already revealed itself.
- const mis=()=>{if(!ally&&!X){const seen=mt.type>=0&&eff(mt.type,d.ill?d.ill.ty:d.ty)===0||d.abSeen;if(seen){S.sides[s].mis.push({t:S.turn,w:3,s:`${m.name} used ${mv.n} into an immune ${d.name}`});sxAdd(m,'waste')}sxAdd(d,'imm');if(mt.type<0||eff(mt.type,d.ty)!==0)d.abSeen=true}return none()};
+ const mis=()=>{if(!ally&&!X){const seen=mt.type>=0&&effNow(S,mt.type,d.ill?d.ill.ty:d.ty)===0||d.abSeen;if(seen){S.sides[s].mis.push({t:S.turn,w:3,s:`${m.name} used ${mv.n} into an immune ${d.name}`});sxAdd(m,'waste')}sxAdd(d,'imm');if(mt.type<0||effNow(S,mt.type,d.ty)!==0)d.abSeen=true}return none()};
  if(!X){const ef=effOf(S,m,d,mv,mt.type,da);if(ef===0||da==='wonderguard'&&ef<=1&&mt.type>=0)return mis()}else if(mv.key==='thunderwave'&&effOf(S,m,d,mv,mt.type,da)===0)return none();
  if(X&&m.ability==='prankster'&&!['bounce','dancer'].includes(o.by)&&!ally&&d.ty.includes(15))return none();
  if(mv.key==='sheercold'&&d.ty.includes(5)||mv.key==='dreameater'&&!asleep(d)||mv.key==='synchronoise'&&!d.ty.some(x=>x>=0&&m.ty.includes(x))||mv.key==='endeavor'&&m.hp>=d.hp)return none();
@@ -887,7 +887,7 @@ function strike(S,p,q,a,mv,mt,ev,o,ctx){const m=act(S,p),d=act(S,q),s=sideOf(p),
  if(!n)return;
  if(multi||bond&&n>1)say('Hit '+n+(n===1?' time!':' times!'),'x');
  // mistake check: had a clearly better move
- if(!ally&&last&&!mv.e.fixed&&mv.p){const best=Math.max(...m.mv.map((x,i)=>m.pp[i]>0&&MV[x].c!=='X'?eff(MV[x].t,d.ty.filter(t=>t>=0))*(m.ty.includes(MV[x].t)?1.5:1)*MV[x].p:0));
+ if(!ally&&last&&!mv.e.fixed&&mv.p){const best=Math.max(...m.mv.map((x,i)=>m.pp[i]>0&&MV[x].c!=='X'?effNow(S,MV[x].t,d.ty.filter(t=>t>=0))*(m.ty.includes(MV[x].t)?1.5:1)*MV[x].p:0));
   const used=last.e*(m.ty.includes(last.type)?1.5:1)*mv.p;if(best>=used*2&&last.e<1){sd.mis.push({t:S.turn,w:2,s:`${m.name} used resisted ${mv.n} on ${d.name} with a far stronger option available`});sxAdd(m,'err')}}
  // ---- once, after the last hit ----
  // Who is leaving after this hit: the attacker (U-turn) or the target (Dragon Tail). Emergency Exit and Pickpocket give way to them.

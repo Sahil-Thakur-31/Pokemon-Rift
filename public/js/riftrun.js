@@ -16,7 +16,7 @@ const runSet=r=>ls.set('run',r);
 const runRand=n=>Math.floor(Math.random()*n);
 function runPool(lo,hi,not=[]){const off=cfg.ban||[];return dex.filter(s=>!s.alt&&spAllowed(s,off)&&s.mv.some(i=>MV[i].p>0)&&!not.includes(s.dex)&&(()=>{const t=s.bs.reduce((a,v)=>a+v,0);return t>=lo&&t<=hi})())}
 function runPick(pool,n){const out=[],p=[...pool];while(out.length<n&&p.length)out.push(p.splice(runRand(p.length),1)[0]);return out}
-function runStart(){if(runLive()){view='battle';render();return}const r=runGet();const offer=runPick(runPool(420,540),6).map(s=>storedTeam([build(s.id)])[0]);
+function runStart(){if(runLive()){view='battle';render();return}const r=runGet();const offer=storedTeam(dressTeam(runPick(runPool(420,540),6).map(s=>build(s.id))));
  runSet({...r,phase:'pick',stage:0,team:[],offer,pick:[],fallen:[],taken:[],used:[],started:Date.now()});render()}
 // The next foe: two rookies, then four rivals with their style, then the Rift Warden.
 function runFoe(r){const st=RUN_STAGES[r.stage],mine=r.team.map(b=>SP[sanitizeBuild(b).sp].dex),size=Math.max(1,Math.min(st.size,r.team.length||st.size));
@@ -24,13 +24,13 @@ function runFoe(r){const st=RUN_STAGES[r.stage],mine=r.team.map(b=>SP[sanitizeBu
  const fits=rv=>({rain:st.every>=2,sun:st.every>=2,hazard:st.every>=2||!st.clearHz,room:st.keepScreens!==false})[rv.k]??true;
  if(st.rival){const left=RIVALS.filter(x=>!r.used.includes(x.id)),ok=left.filter(fits),L=ok.length?ok:left,rv=L[runRand(L.length)]||RIVALS[0];r.used.push(rv.id);
   return{name:rv.n,title:rv.t,k:rv.k,rv:rv.id,c:rv.c,team:storedTeam(rivalTeam(rv).slice(0,size))}}
- const pool=runPool(st.bst[0],st.bst[1],mine),team=runPick(pool,size).map(s=>build(s.id));
+ const pool=runPool(st.bst[0],st.bst[1],mine),team=dressTeam(runPick(pool,size).map(s=>build(s.id)));
  return{name:st.boss?'The Rift Warden':`${st.n} ${RUN_NAMES[runRand(RUN_NAMES.length)]}`,title:st.boss?'Guardian of the Rift':'Rift trainer',k:st.boss?'':'',c:st.boss?'#b46cff':'#89a6ff',team:storedTeam(team)}}
 function runBegin(){const r=runGet();if(r.pick.length!==3)return;r.team=r.pick.map(i=>r.offer[i]);r.offer=null;r.pick=[];r.phase='ready';r.stage=0;r.foe=runFoe(r);runSet(r);render()}
 const runLive=()=>B?.live&&B.mode?.k==='run';
 function runBattle(){if(runLive()){view='battle';render();return}const r=runGet();if(r.phase!=='ready')return;
  // A stage battle that was going when the app closed carries on from its last turn.
- if(r.live?.rec&&r.live.rec.v!==BATTLE_VERSION){r.live=null;runSet(r);modal('<h3>Battle restarts</h3><p>The game was updated while this stage battle was paused, so it starts again from the beginning. Your team is as it was.</p><button id="mclose">OK</button>')}
+ if(r.live?.rec&&!RECORD_OK(r.live.rec.v)){r.live=null;runSet(r);modal('<h3>Battle restarts</h3><p>The game was updated while this stage battle was paused, so it starts again from the beginning. Your team is as it was.</p><button id="mclose">OK</button>')}
  if(r.live?.bid&&r.live.rec?.acts){let S;try{S=rpStateAt(r.live.rec,r.live.rec.acts.length)}catch{S=null}
   if(S&&S.phase==='over'){runAfter(S,r.live.bid);render();return}
   if(S)return runStart2(r,S,r.live)}

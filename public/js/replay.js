@@ -15,7 +15,7 @@ const rpTurns=R=>Math.max(1,...R.idx.filter(x=>x.phase==='choose').map(x=>x.turn
 // Act index where turn t starts (its first choose step), or the end.
 const rpAtTurn=(R,t)=>{const i=R.idx.findIndex(x=>x.phase==='choose'&&x.turn>=t);return i<0?R.idx.length-1:i};
 function replayOpen(rp,from,live=null){if(!rp?.acts||!Array.isArray(rp.teams)){modal('<h3>No replay</h3><p>This battle was saved without its replay.</p><button id="mclose">OK</button>');return}
- if(rp.v&&rp.v!==BATTLE_VERSION){modal('<h3>Replay unavailable</h3><p>This battle was played on an older version of the game.</p><button id="mclose">OK</button>');return}
+ if(rp.v&&!RECORD_OK(rp.v)){modal('<h3>Replay unavailable</h3><p>This battle was played on an older version of the game.</p><button id="mclose">OK</button>');return}
  if(B?.live){modal('<h3>Battle in progress</h3><p>Finish or forfeit your battle before watching a replay.</p><button id="mclose">OK</button>');return}
  let idx;try{idx=rpIndex(rp)}catch(e){console.error(e);modal('<h3>Replay unavailable</h3><p>This replay could not be played back.</p><button id="mclose">OK</button>');return}
  closeAllModals();const prev=B,back=view;if(view!=='battle'&&view!=='result')navPush();
@@ -38,7 +38,7 @@ async function rpNext(){const R=B?.replay,b=B;if(!R||B.busy)return;
 function rpExit(){const R=B?.replay;if(!R)return;R.auto=false;clearInterval(R.poll);if(B.busy){B.skip=true}B=R.prev||null;if(B&&R.back==='result'){view='result';render();return}if(!navBack())go(R.back==='battle'?'home':R.back||'profile',true)}
 // Take over from the turn shown: a practice battle from this exact moment. The computer plays the other side.
 function rpTakeOver(){const R=B?.replay;if(!R||B.busy||B.S.phase!=='choose')return;const me=R.rp.me|0,S0=structuredClone(B.S);
- S0.cfg={...S0.cfg,speed:cfg.speed,narr:cfg.narr,diff:R.rp.cfg?.diff||S0.cfg.diff||cfg.diff,reveal:cfg.reveal};const prev=R.prev;B=null;
+ S0.cfg={...S0.cfg,speed:cfg.speed,narr:cfg.narr,diff:R.rp.cfg?.diff||S0.cfg.diff||cfg.diff};S0.cfg.reveal=revealOn({...cfg,diff:S0.cfg.diff});const prev=R.prev;B=null;
  const go1=()=>startBattle({state:structuredClone(S0),me,name:S0.sides[1-me].name,intro:`What if? You take over at turn ${S0.turn}. This practice battle doesn’t count in your record.`,
   mode:{k:'whatif',practice:true,label:'What if',againLabel:'Try again',again:()=>{B=null;go1()}}});go1()}
 function replayControls(){const R=B.replay,N=rpTurns(R),cur=R.idx[R.i],t=cur?.end?N:Math.min(N,cur?.turn||1),end=R.i>=R.rp.acts.length||B.S.phase==='over';

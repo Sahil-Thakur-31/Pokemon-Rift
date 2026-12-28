@@ -17,7 +17,7 @@ const myName=()=>!cfg.me||cfg.me===DEF_CFG.me?guestLabel():cfg.me;
 
 // ---------- saved on this device ----------
 function storedTeam(roster=team){return roster.map(b=>({...b,pid:SP[b.sp].pid,moveNums:b.mv.map(i=>MV[i].num)}))}
-function snapshot(){return {team:storedTeam(),cfg:{...cfg}}}
+function snapshot(){return {team:storedTeam(),cfg:{...cfg},dv:2}}
 // A challenge still waiting: the team you battle with is the one you have now, not the one you had when it was sent.
 function saveLocal(){if(NET.game&&!NET.game.started&&!NET.game.draft)NET.game.g.presence({team:packTeam()}).catch(()=>{});ls.set('save',snapshot());if(typeof teamsSync==='function')teamsSync()}
 function loadLocal(){
@@ -29,6 +29,8 @@ function loadLocal(){
   o.lvl=clamp(o.lvl|0,1,100);o.size=clamp(o.size|0,1,6);o.every=clamp(o.every|0,1,20);o.start=clamp(o.start|0,0,FIELDS.length-1);o.swCD=clamp(o.swCD|0,0,10);
   o.fmt=clamp(o.fmt|0||1,1,3);o.bag=[0,4,6,8].includes(o.bag)?o.bag:DEF_CFG.bag;o.ban=o.ban.filter(k=>SP_KEYS.includes(k));o.pool=o.pool.map(x=>+x|0).filter(x=>FIELDS[x]);
   o.speed=[.15,.5,1,1.6].includes(o.speed)?o.speed:1;o.me=o.me.slice(0,16)||DEF_CFG.me;o.rival=o.rival.slice(0,16)||DEF_CFG.rival;
+  // The arena used to change every 2 turns and wipe hazards, which made weather and hazards nearly useless. Rules still set to that move to the new default, once.
+  if(!s.dv&&o.every===2&&o.clearHz){o.every=DEF_CFG.every;o.clearHz=DEF_CFG.clearHz}
   if(c.kit)o.kit=cleanBag(c.kit,8);cfg=o;
  }catch{}
 }
@@ -211,7 +213,7 @@ const shownName=p=>p.nm;
 function onLobby(){
  const list=onlineNow();NET.players=list;NET.declined??=new Set();touchFriends();
  NET.incoming=list.filter(p=>!p.me&&p.inv&&typeof p.inv==='object'&&p.inv.to===PEER&&typeof p.inv.rm==='string'&&Date.now()-(+p.inv.at||0)<5*60e3&&!NET.declined.has(p.inv.rm)&&!(NET.game&&NET.game.code===p.inv.rm.slice(0,12)))
-  .map(p=>({peer:p.peer,nm:p.nm,rm:p.inv.rm.slice(0,12),bn:Array.isArray(p.inv.bn)?p.inv.bn.filter(k=>SP_KEYS.includes(k)):[],dr:p.inv.dr===1,f:clamp(+p.inv.f|0,0,3),z:clamp(+p.inv.z|0,0,6),lv:clamp(+p.inv.lv|0,0,100)}));
+  .map(p=>({peer:p.peer,nm:p.nm,rm:p.inv.rm.slice(0,12),bn:Array.isArray(p.inv.bn)?p.inv.bn.filter(k=>SP_KEYS.includes(k)):[],dr:p.inv.dr===1,f:clamp(+p.inv.f|0,0,3),z:clamp(+p.inv.z|0,0,6),lv:clamp(+p.inv.lv|0,0,100),sd:p.inv.sd===1}));
  // A challenge the other player declined, or one to a player who left.
  const no=NET.inv&&list.find(p=>p.peer===NET.inv.to&&p.dec?.rm===NET.inv.rm);
  if(no&&NET.game&&!NET.game.started){const who=NET.inv.nm;leaveGame();modal(`<h3>Challenge declined</h3><p>${esc(who)} can’t battle right now. Try again later or challenge someone else.</p><button id="mclose">OK</button>`)}
@@ -229,18 +231,19 @@ function onLobby(){
 // A dot on the Friends tab while a challenge waits (yours or someone else's), so a missed popup isn't lost.
 function friendsPing(){const on=!!(NET.incoming?.length||NET.inv);document.querySelectorAll('[data-go="online"]').forEach(b=>b.classList.toggle('ping',on))}
 // The rules of a challenge, as chips: format, size, level, and what the challenger's rules switch off.
-function chalRules(n){const off=n.bn||[],how=[n.f?fmtName(n.f):'',n.z?`${n.z} v ${n.z}`:'',n.lv?'Level '+n.lv:''].filter(Boolean);
+function chalRules(n){const off=n.bn||[],how=chalHow(n);
  return (how.length?`<div class="chips tChips">${how.map(t=>`<span class="chip">${t}</span>`).join('')}`:'<div class="chips tChips">')+off.map(k=>`<span class="chip offChip">${SP_GROUPS.find(g=>g[0]===k)?.[1]||k} off</span>`).join('')+'</div>'}
+const chalHow=n=>[n.f?fmtName(n.f):'',n.z?`${n.z} v ${n.z}`:'',n.lv?'Level '+n.lv:'',n.sd?'Official stats':''].filter(Boolean);
 function liteTeam(){return team.slice(0,6).map(b=>({p:SP[b.sp].pid,n:b.nick,ab:b.ab,it:b.it,g:b.g,sh:b.shiny?1:0,m:b.mv.map(i=>MV[i].num)}))}
 function lobbyPresence(){
  if(!NET.room)return;
- const inv=NET.inv?{to:NET.inv.to,rm:NET.inv.rm,at:NET.inv.at,bn:NET.inv.bn||cfg.ban,f:NET.inv.f,z:NET.inv.z,lv:NET.inv.lv,...(NET.inv.dr?{dr:1}:{})}:null,st=myStats(),cp=typeof cupPresence==='function'?cupPresence():{};
+ const inv=NET.inv?{to:NET.inv.to,rm:NET.inv.rm,at:NET.inv.at,bn:NET.inv.bn||cfg.ban,f:NET.inv.f,z:NET.inv.z,lv:NET.inv.lv,...(NET.inv.dr?{dr:1}:{}),...(NET.inv.sd?{sd:1}:{})}:null,st=myStats(),cp=typeof cupPresence==='function'?cupPresence():{};
  NET.room.presence({nm:myName(),st:B?.live||NET.game&&!NET.inv?'battle':'idle',inv,dec:NET.dec||null,lead:myLead(),sh:myLeadShiny()?1:0,w:st.wins,l:st.losses,dl:typeof dailyMine==='function'?dailyMine():null,tr:typeof myTrophies==='function'?myTrophies().length:0,bv:BATTLE_VERSION,en:endedMine().length?endedMine():null,...cp}).catch(()=>{});
 }
 function toast(){const n=NET.incoming[0];if(!n||NET.toasted===n.rm)return;NET.toasted=n.rm;
  // The challenger's rules count: say which groups are switched off and who on your team sits out.
  const off=n.bn||[],z=n.z||cfg.size,out=n.dr?[]:team.slice(0,z).filter(b=>!spAllowed(SP[b.sp],off)),none=!team.some(b=>spAllowed(SP[b.sp],off));
- const how=[n.f?fmtName(n.f):'',n.z?`${n.z} v ${n.z}`:'',n.lv?'Level '+n.lv:''].filter(Boolean);
+ const how=chalHow(n);
  MPEEK=$('#modal')?.classList.contains('on');try{modal(`<h3 data-toast="${esc(n.rm)}">${esc(n.nm)} challenges you!</h3><p>${n.dr?'A draft battle: you both ban 2, then pick your teams from a shared pool.':'Battle now? You keep your own team.'}</p>${how.length?`<div class="chips tChips">${how.map(t=>`<span class="chip">${t}</span>`).join('')}</div>`:''}${off.length?`<div class="ruleNote"><span class="segLabel">${n.dr?'Left out of the pool':'Their rules switch off'}</span><div class="chips">${off.map(k=>`<span class="chip offChip">${SP_GROUPS.find(g=>g[0]===k)[1]}</span>`).join('')}</div>${out.length?`<p class="sm">${none?'None of your Pokémon are allowed, so your whole team battles anyway.':esc(out.map(b=>b.nick||SP[b.sp].n).join(', '))+(out.length>1?' sit':' sits')+' out; your bench fills in.'}</p>`:''}</div>`:''}
  <div class="row"><button class="pri" id="tacc">Accept</button><button id="tview">View profile</button><button id="tno">Decline</button></div>`,()=>{
   $('#tacc').onclick=()=>{closeAllModals();acceptChallenge(n)};$('#tno').onclick=()=>{closeModal();declineChallenge(n)};
@@ -256,7 +259,7 @@ function challenge(peer){
  if(!p){modal('<h3>Not nearby</h3><p>That player is not on this Wi-Fi right now.</p><button id="mclose">OK</button>');return}
  if(p.st==='battle'){modal(`<h3>${esc(p.nm)} is in a battle</h3><p>Try again when it is over.</p><button id="mclose">OK</button>`);return}
  if(p.old){modal(`<h3>Different game versions</h3><p>${esc(p.nm)} plays another version of the game. Update it on both devices to battle each other.</p><button id="mclose">OK</button>`);return}
- const rm=newCode(),n=Math.min(cfg.fmt|0||1,cfg.size);NET.inv={to:peer,rm,at:Date.now(),nm:p.nm,bn:[...cfg.ban],dr:!!cfg.draft,f:n,z:cfg.size,lv:cfg.lvl};lobbyPresence();friendsPing();
+ const rm=newCode(),n=Math.min(cfg.fmt|0||1,cfg.size);NET.inv={to:peer,rm,at:Date.now(),nm:p.nm,bn:[...cfg.ban],dr:!!cfg.draft,f:n,z:cfg.size,lv:cfg.lvl,sd:!!cfg.std};lobbyPresence();friendsPing();
  Promise.resolve(joinGame(rm,true,{draft:!!cfg.draft})).catch(()=>{}).then(()=>{if(!NET.game&&NET.inv?.rm===rm){NET.inv=null;lobbyPresence();friendsPing();if(view==='online')renderOnlineLists()}});if(view!=='online')go('online');
  // No answer in 5 minutes: the challenge ends (their game stops showing it then too).
  setTimeout(()=>{if(NET.inv?.rm!==rm||!NET.game||NET.game.started)return;const who=NET.inv.nm;leaveGame();modal(`<h3>No answer</h3><p>${esc(who)} didn’t answer your challenge, so it was cancelled.</p><button id="mclose">OK</button>`)},5*60e3+2e3)}
@@ -614,10 +617,10 @@ function gameStatus(){const g=NET.game;if(!g)return '';const to=g.host&&NET.inv?
  return `<div class="card roomBox"><p class="waiting"><i></i>${to?'Challenge sent to '+esc(to)+'. Waiting for them to accept…':df?'Drafting with '+esc(df.names[1-df.me])+'…':'Starting the battle…'}</p>${df?`<button id="gdraft" class="pri">Back to the draft</button>`:''}<button id="gcancel">Cancel</button></div>`}
 
 function packTeam(list=team){return list.slice(0,6).map(b=>({sp:b.sp,g:b.g,nick:b.nick,ty:b.ty,bs:b.bs,ab:b.ab,it:b.it,nat:b.nat,ev:b.ev,iv:b.iv,mv:b.mv,pid:SP[b.sp].pid,moveNums:b.mv.map(i=>MV[i].num)}))}
-function packCfg(){const c={};for(const k of['rival','lvl','size','fmt','bag','rotate','every','start','pool','clearHz','keepScreens','swRule','swCD','crit','rolls','surge','clock','ban'])c[k]=cfg[k];return Object.assign(c,rtClock())}
+function packCfg(){const c={};for(const k of['rival','lvl','size','fmt','bag','rotate','every','start','pool','clearHz','keepScreens','swRule','swCD','crit','rolls','surge','clock','ban','std'])c[k]=cfg[k];return Object.assign(c,rtClock())}
 function cleanCfg(c){const o={...DEF_CFG};o.lvl=clamp(+c.lvl|0,1,100);o.size=clamp(+c.size|0,1,6);o.rotate=!!c.rotate;o.every=clamp(+c.every|0,1,20);o.start=clamp(+c.start|0,0,FIELDS.length-1);
  o.pool=Array.isArray(c.pool)?c.pool.map(x=>+x|0).filter(x=>FIELDS[x]):o.pool;o.clearHz=!!c.clearHz;o.keepScreens=!!c.keepScreens;o.swRule=['both','none'].includes(c.swRule)?c.swRule:'none';o.swCD=clamp(+c.swCD|0,0,10);o.crit=!!c.crit;o.rolls=!!c.rolls;o.fmt=clamp(+c.fmt|0||1,1,3);o.bag=[0,4,6,8].includes(+c.bag)?+c.bag:DEF_CFG.bag;o.kit=cleanBag(c.kit||BAG_KIT,8);o.ban=Array.isArray(c.ban)?[...new Set(c.ban.filter(k=>SP_KEYS.includes(k)))]:[];
- o.surge=!!c.surge;o.clock=!!c.clock;o.tod=['night','dawn','day','dusk'].includes(c.tod)?c.tod:'';o.season=['winter','spring','summer','autumn'].includes(c.season)?c.season:'';
+ o.surge=!!c.surge;o.clock=!!c.clock;o.std=!!c.std;o.tod=['night','dawn','day','dusk'].includes(c.tod)?c.tod:'';o.season=['winter','spring','summer','autumn'].includes(c.season)?c.season:'';
  o.narr=cfg.narr;o.speed=cfg.speed;o.reveal=false;o.leadFirst=false;return o}
 async function joinGame(code,host,o={}){if(!host&&!B?.live&&savedBattle(true)?.code===code)return rejoinBattle();if(B?.live){modal('<h3>Battle in progress</h3><p>Resume your battle from Home and finish it before joining a room.</p><button id="mclose">OK</button>');return}if(!NET.room||NET.status==='off')return;try{if(NET.game)await leaveGame();const g=await NET.room.join('ca6-'+code.toLowerCase());
  NET.game={code,host,g,acts:{},seed:host?(Math.random()*2**31|0):null,started:false,draft:!!o.draft,cup:o.cup||null};const tm=packTeam();

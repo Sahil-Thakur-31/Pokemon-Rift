@@ -28,7 +28,9 @@ const WN={sun:'Harsh sunlight',rain:'Rain',sand:'Sandstorm',snow:'Snow',wind:'St
 const E={sa:[0,0,0,252,4,252],pa:[0,252,0,0,4,252],tk:[252,0,252,0,4,0],ts:[252,0,0,252,4,0],tp:[252,252,0,0,4,0],sd:[252,0,4,0,252,0]};
 // The playable roster and moves come exclusively from the Pokémon export.
 const SP=[];
-const BATTLE_VERSION=POKE_DATA.version+'-8';
+const BATTLE_VERSION=POKE_DATA.version+'-9';
+// Battles recorded by these versions still play back the same (only the rival's choices and new rules changed since).
+const RECORD_OK=v=>v===BATTLE_VERSION||v===POKE_DATA.version+'-8';
 const moveIndex=new Map(), dexIndex=new Map();
 for(const move of POKE_DATA.moves){
   move.id=MV.length; MV.push(move); moveIndex.set(move.num,move.id);
@@ -162,5 +164,5 @@ function spTags(s){let t=SP_TAGS.get(s.id);if(t)return t;t=[];
  SP_TAGS.set(s.id,t);return t}
 // Allowed unless one of its groups is switched off. off may also hold 'regular' (filters only).
 const spAllowed=(s,off)=>!off||!off.length||(spTags(s).length?!spTags(s).some(k=>off.includes(k)):!off.includes('regular'));
-const DEF_CFG={me:'Guest',rival:'Rival',lvl:100,size:6,rotate:true,every:2,start:0,pool:FIELDS.map((_,i)=>i),clearHz:true,keepScreens:true,reveal:true,swRule:'rival',swCD:2,diff:'normal',crit:true,rolls:true,narr:'full',speed:1,leadFirst:true,fmt:1,bag:6,ban:[],surge:false,clock:true,tod:'',season:'',draft:false};
+const DEF_CFG={me:'Guest',rival:'Rival',lvl:100,size:6,rotate:true,every:4,start:0,pool:FIELDS.map((_,i)=>i),clearHz:false,keepScreens:true,reveal:true,revealHard:false,std:false,swRule:'rival',swCD:2,diff:'normal',crit:true,rolls:true,narr:'full',speed:1,leadFirst:true,fmt:1,bag:6,ban:[],surge:false,clock:true,tod:'',season:'',draft:false};
 

@@ -455,13 +455,16 @@ let kitOpen=false,rTab='battle';
 // Rule switches and boxes. The advanced rules live in a window, so the same pieces are used there.
 const ruleSw=(k,l,hint='')=>`<label class="ruleRow"><span><b>${l}</b>${hint?`<small>${hint}</small>`:''}</span><input type="checkbox" class="switch" data-c="${k}" ${cfg[k]?'checked':''}></label>`;
 const ruleSel=(k,l,arr)=>`<label>${l}<select data-c="${k}">${arr.map(([v,n])=>`<option value="${v}" ${String(cfg[k])===String(v)?'selected':''}>${n}</option>`).join('')}</select></label>`;
-const ADV_KEYS=['reveal','leadFirst','crit','rolls','swRule','swCD'];
+const ADV_KEYS=['reveal','revealHard','leadFirst','crit','rolls','swRule','swCD','std'];
+// Whether the rival announces its move under these rules: on Hard only when that was asked for.
+const revealOn=c=>!!c.reveal&&(c.diff!=='hard'||!!c.revealHard);
 // A short summary of the advanced rules for the card that opens them.
 function advChips(){const c=(on,t)=>`<span class="advChip${on?' on':''}">${on?'':'<i>Off</i> '}${t}</span>`,sw=cfg.swRule==='none'||!cfg.swCD?'No switch limit':`Switch lock ${cfg.swCD} turn${cfg.swCD>1?'s':''} · ${cfg.swRule==='both'?'both trainers':'rival only'}`;
- return c(cfg.reveal,'Rival announces moves')+c(cfg.leadFirst,'Rival lead shown first')+c(cfg.crit,'Critical hits')+c(cfg.rolls,'Damage rolls')+`<span class="advChip on">${sw}</span>`}
+ return c(revealOn(cfg),'Rival announces moves')+(cfg.std?c(true,'Official stats'):'')+c(cfg.leadFirst,'Rival lead shown first')+c(cfg.crit,'Critical hits')+c(cfg.rolls,'Damage rolls')+`<span class="advChip on">${sw}</span>`}
 function advRules(){const changed=ADV_KEYS.some(k=>cfg[k]!==DEF_CFG[k]);
  modal(`<div class="sectionHead sheetHead"><h2>Advanced rules</h2><button type="button" id="mclose" class="iconBtn quiet" aria-label="Close">${icon('close')}</button></div>
- <div class="advBody"><div class="ruleGroup"><span class="segLabel">What you see</span>${ruleSw('reveal','Rival announces its move','Shown under the battlefield before you choose')}${ruleSw('leadFirst','Rival reveals its lead first','Singles: you see its first Pokémon before picking yours')}</div>
+ <div class="advBody"><div class="ruleGroup"><span class="segLabel">What you see</span>${ruleSw('reveal','Rival announces its move','Easy and Normal: shown under the battlefield before you choose')}${ruleSw('revealHard','Announce on Hard too','Off: a Hard rival keeps its plans to itself')}${ruleSw('leadFirst','Rival reveals its lead first','Singles: you see its first Pokémon before picking yours')}</div>
+  <div class="ruleGroup"><span class="segLabel">Fair play</span>${ruleSw('std','Official stats only','Base stats and types changed in Team don’t count, for both trainers. Also in Wi-Fi battles you start')}</div>
   <div class="ruleGroup"><span class="segLabel">Damage</span>${ruleSw('crit','Critical hits','Some hits do 1.5× damage')}${ruleSw('rolls','Random damage rolls','Damage varies between 85% and 100%')}</div>
   <div class="ruleGroup"><span class="segLabel">Switching</span><p class="advHint">After switching in, a Pokémon must stay for this many turns before it can switch out again.</p><div class="form rForm two">${ruleSel('swRule','Switch limit for',[['rival','Rival only'],['both','Both trainers'],['none','Nobody']])}<label>Locked in for (turns)<input type="number" min="0" max="10" data-c="swCD" value="${cfg.swCD}" ${cfg.swRule==='none'?'disabled':''}></label></div></div></div>
  <div class="advFoot"><button type="button" id="advReset"${changed?'':' disabled'}>${icon('undo')}Defaults</button><button type="button" class="pri" id="advDone">Done</button></div>`,()=>{
@@ -490,6 +493,7 @@ const groupLeft=off=>off.length?dex.filter(s=>spAllowed(s,off)).length:dex.lengt
 function groupsModal(title,get,set,reg=true){const draw=()=>{const off=get(),n=groupLeft(off);$('#gmBody').innerHTML=`${groupSwitches(off,'data-gm',reg)}<div class="allowFoot"><span class="sm"><b>${n.toLocaleString('en')}</b> of ${dex.length.toLocaleString('en')} Pokémon</span><span class="row"><button type="button" data-gmall="1" ${off.length?'':'disabled'}>All</button><button type="button" data-gmall="0">None</button></span></div>`};
  modal(`<div class="sectionHead sheetHead"><h2>${title}</h2><button type="button" id="mclose" class="iconBtn quiet" aria-label="Close">${icon('close')}</button></div><div id="gmBody" class="gmBody"></div><button class="pri" id="gmDone" style="margin-top:12px;width:100%">Done</button>`,()=>{draw();
   $('#gmBody').onclick=e=>{const b=e.target.closest('[data-gm],[data-gmall]');if(!b)return;if(b.dataset.gm)set(toggleOff(get(),b.dataset.gm));else set(b.dataset.gmall==='1'?[]:groupList(reg).map(g=>g[0]));draw()};$('#gmDone').onclick=closeModal})}
+const poolHint=()=>cfg.pool.length<2?'Pick 2 or more':cfg.pool.length+' of '+FIELDS.length;
 function rulesV(){
  const sw=ruleSw,sel_=ruleSel,lv=[...new Set([5,25,50,75,100,cfg.lvl])].sort((a,b)=>a-b).slice(-6),rtab=(k,ic,l)=>`<button type="button" role="tab" data-rtab="${k}" aria-selected="${rTab===k}">${icon(ic)}<span>${l}</span></button>`;
  const head=(ic,t,sub='')=>`<div class="rHead"><span class="rIco">${icon(ic)}</span><div><h3>${t}</h3>${sub?`<small>${sub}</small>`:''}</div></div>`;
@@ -517,7 +521,7 @@ function rulesV(){
   <div class="rDep" ${cfg.rotate?'':'inert'}><div class="form rForm two"><label>Turns between changes<input type="number" min="1" max="20" data-c="every" value="${cfg.every}"></label>${sel_('start','Starting arena',FIELDS.map((f,i)=>[i,f.n]))}</div>
   <div class="ruleGroup"><span class="segLabel">When the arena changes</span>${sw('clearHz','Clear entry hazards')}${sw('keepScreens','Keep screens, Tailwind and Trick Room')}</div>
   <div class="ruleGroup"><span class="segLabel">Rift</span>${sw('surge','Rift Surges','2-turn twists every few turns')}${sw('clock','Arenas follow the clock','Night &amp; seasons')}</div>
-  <details class="fold rFold"><summary>Arenas that can appear <span class="mute">${cfg.pool.length<2?'Pick 2 or more':cfg.pool.length+' of '+FIELDS.length}</span></summary><p class="sm mute">Each is used once before the list refills, and never twice in a row.</p>
+  <details class="fold rFold"><summary>Arenas that can appear <span class="mute">${poolHint()}</span></summary><p class="sm mute">Each is used once before the list refills, and never twice in a row.</p>
   <div class="arenaGrid">${FIELDS.map((f,i)=>`<label class="arenaChip" data-info="a:${i}" style="--a:${f.bg[0]};--b:${f.bg[2]}"><input type="checkbox" data-pool="${i}" ${cfg.pool.includes(i)?'checked':''}><span class="arenaThumb">${arenaPic(i)}</span><span><b>${esc(f.n)}</b><small>${[f.w&&WN[f.w],f.t&&TN[f.t]].filter(Boolean).join(' + ')||'Neutral'}</small></span></label>`).join('')}</div></details></div></section>
  </div></div>
  <div class="rulesFoot"><button id="rReset" ${rulesDefault()?'disabled':''}>${icon('undo')}Restore default rules</button></div>`}
@@ -585,8 +589,8 @@ function switchHelp(S,s,p){
  const curI=p!=null&&S.phase!=='lead'?sd.on[slotOf(p)]:-1,cur=curI>=0&&!sd.team[curI].fainted?sd.team[curI]:null;
  // The hardest known hit, as a share of max HP; with no attack seen yet, the worst type match-up.
  const worst=(m,i)=>{let w=null;for(const o of list){
-  if(known){if(o.fp==null)continue;for(const x of o.mv){const fr=i===curI?estDmg(S,o.fp,p,x):withActive(S,p,i,()=>estDmg(S,o.fp,p,x));if(!w||fr>w.fr)w={fr,x,e:eff(MV[x].t,m.ty)}}}
-  else for(const t of o.f.ty)if(t>=0){const e=eff(t,m.ty);if(!w||e>w.e)w={e,t}}}return w};
+  if(known){if(o.fp==null)continue;for(const x of o.mv){const fr=i===curI?estDmg(S,o.fp,p,x):withActive(S,p,i,()=>estDmg(S,o.fp,p,x));if(!w||fr>w.fr)w={fr,x,e:effNow(S,MV[x].t,m.ty)}}}
+  else for(const t of o.f.ty)if(t>=0){const e=effNow(S,t,m.ty);if(!w||e>w.e)w={e,t}}}return w};
  const now=cur?worst(cur,curI):null;
  return i=>{const m=sd.team[i];if(!m||m.fainted||i===curI)return null;
   const tags=[],w=worst(m,i);let def=false,risk=false;
@@ -953,6 +957,21 @@ globalThis.riftBack=()=>{if(CSEL.el){cselClose();return true}if($('#modal')?.cla
 function forfeit(s){const S=B.S;if(B.online&&s===B.me)B.net.ff();B.live=false;if(B.rec)B.rec.ff=s;for(const m of S.sides[s].team){if(!m.fainted){m.ffd=true;m.ffHp=Math.max(0,m.hp)/m.maxhp}else m.ffHp=0;m.hp=0;m.fainted=true}S.phase='over';S.winner=1-s;S.forfeit=s;feed(S.timedOut?`${S.sides[s].name} left or ran out of time.`:`${S.sides[s].name} forfeits the battle!`,'t');battleDone();syncView();drawAll();controls()}
 
 // ---------- battle controller ----------
+// Held items for a computer trainer's Pokémon: each gets one that suits its stats, types, ability and moves, and no two on a team are the same.
+function itemIdeas(b){const s=SP[b.sp],bs=b.bs,ab=b.ab.replace(/^pk_/,''),mv=b.mv.map(i=>MV[i]),att=mv.filter(m=>m.c!=='X'),all=att.length===mv.length&&mv.length>1,ph=att.filter(m=>m.c==='P').length,sp=att.length-ph,fast=bs[5]>=85,frail=bs[0]+bs[2]+bs[4]<225,bulky=bs[0]+bs[2]+bs[4]>=275,has=k=>mv.some(m=>m.key===k),o=[];
+ const add=(w,...ks)=>ks.forEach(k=>o.push([k,w]));
+ if(['guts','flareboost'].includes(ab))add(9,'flameorb');if(ab==='poisonheal'||ab==='toxicboost')add(12,'toxicorb');
+ if(canEvolve(b))add(6,'evio');
+ for(const[r,m,a]of[['damprock','raindance','drizzle'],['heatrock','sunnyday','drought'],['smoothrock','sandstorm','sandstream'],['icyrock','snowscape','snowwarning']])if(has(m)||ab===a)add(6,r);
+ if(has('reflect')||has('lightscreen')||has('auroraveil'))add(6,'clay');if(mv.some(m=>m.e.sb&&(m.e.sb.atk<0||m.e.sb.spa<0||m.e.sb.def<0)))add(3,'whiteherb');
+ if(all){if(ph===att.length)add(fast?3:4,'band');if(sp===att.length)add(fast?3:4,'visor');if(fast)add(3,'scarf');if(bs[4]>=80)add(4,'vest')}
+ add(b.ty.includes(7)?0:3,'satchel');if(b.ty.includes(7))add(7,'sludge');add(2,'sitrus');add(1.5,'berry');if(ab==='gluttony'||bulky)add(2,'figy');
+ if(att.length>=2)add(fast?4:2,'orb');if(new Set(att.map(m=>m.t)).size>=3)add(3,'belt');if(ph>sp)add(1.5,'muscle');else if(sp)add(1.5,'glasses');
+ if(frail)add(4,'charm');if(bulky&&bs[2]>=90)add(3,'shell');if(bulky&&TY.some((_,t)=>eff(t,b.ty)>=2)&&att.length>=2)add(2,'policy');
+ const own=att.filter(m=>b.ty.includes(m.t)).sort((x,y)=>y.p-x.p)[0];if(own){const k=Object.keys(TYPE_ITEM).find(k=>TYPE_ITEM[k]===own.t);if(k)add(3,k)}
+ const x4=TY.findIndex((_,t)=>eff(t,b.ty)>=4);if(x4>=0){if(x4===12)add(5,'boots');const k=Object.keys(RESIST_BERRY).find(k=>RESIST_BERRY[k]===x4);if(k)add(4,k)}
+ if(eff(8,b.ty)>=2)add(2,'balloon');return o.filter(x=>x[1]>0&&IT[x[0]])}
+function dressTeam(list){const used=new Set();return list.map(b=>{const l=itemIdeas(b).filter(x=>!used.has(x[0]));let r=Math.random()*l.reduce((a,x)=>a+x[1],0);const k=(l.find(x=>(r-=x[1])<=0)||l[0])?.[0];if(!k)return b;used.add(k);return{...b,it:k}})}
 function randomParty(excluded,competitive=false){
  // One per species. Mega, Primal, Gigantamax and regional forms the rules allow turn up now and then; the giant ones (over 720) never do.
  const bst=s=>s.bs.reduce((a,v)=>a+v,0),byDex=new Map();
@@ -960,7 +979,7 @@ function randomParty(excluded,competitive=false){
  const groups=[...byDex.values()],pick=a=>a[Math.floor(Math.random()*a.length)],out=[];
  while(out.length<6&&groups.length){const g=groups.splice(Math.floor(Math.random()*groups.length),1)[0],base=g.filter(s=>!s.alt),alt=g.filter(s=>s.alt);
   const b=build((alt.length&&(!base.length||Math.random()<.3)?pick(alt):pick(base)).id);if(Math.random()<1/32&&canShine(b))b.shiny=true;out.push(b)}
- return out;
+ return dressTeam(out);
 }
 // The battle rules can switch off groups (Legendary, Mega…). Before a battle, say who sits out and who comes in from the bench.
 const banWhy=s=>spTags(s).filter(k=>cfg.ban.includes(k)).map(k=>SP_GROUPS.find(g=>g[0]===k)[1].replace(/s$/,'')).join(', ');
@@ -984,6 +1003,7 @@ function startBattle(o={}){
  // A Wi-Fi challenge waiting for an answer: cancel it first, or the two battles would collide.
  if(NET.game&&!NET.game.started){askYesNo('Challenge waiting','Cancel your Wi-Fi challenge and battle the computer instead?','Cancel challenge').then(ok=>{if(!ok)return;leaveGame().then(()=>startBattle(o))});return}
  window.scrollTo(0,0);const c={...cfg,...rtClock(),...(o.cfg||{})},mine=o.mine||battleTeam(),foe=o.foe||randomParty(mine,c.diff==='hard').slice(0,Math.max(1,mine.length));
+ if(o.cfg?.reveal==null)c.reveal=revealOn(c);
  const names=[c.me,o.name||c.rival],seed=o.seed??(Math.random()*2**31|0),kits=[o.kit||cfg.kit||BAG_KIT,o.kit1||(c.bag>6?{...BAG_KIT,hyperpotion:2,maxpotion:1}:BAG_KIT)];
  const S=o.state||applyCarry(newBattle(c,[mine,foe],names,seed,kits),o.carry);S.ai=true;if(o.style)S.sides[1-(o.me|0)].style=o.style;
  B={S,me:o.me|0,ai:true,online:false,live:true,V:null,busy:false,pending:null,mode:o.mode||null,
@@ -991,7 +1011,10 @@ function startBattle(o={}){
  syncView();aiPrep();view='battle';render();drawAll();if(!o.state)versus();
  if(typeof lobbyPresence==='function')lobbyPresence();feed(o.intro||`Welcome to Pokémon Rift! ${names[0]} versus ${names[1]}, ${FMT[S.n]} battle, ${S.sides[0].team.length} on ${S.sides[1].team.length}, level ${S.cfg.lvl}!`,'t');controls();
  B.mode?.start?.()}
-function aiPrep(){const S=B.S,o=1-B.me;B.pending=S.need[o]?(B.mode?.ai||aiChoose)(S,o):{k:'pass'};B.sent=false}
+function aiPrep(){const S=B.S,o=1-B.me,b=B,d=S.d;B.pending=S.need[o]?(B.mode?.ai||aiChoose)(S,o):{k:'pass'};B.sent=false;
+ // A Hard rival thinks its choice through once the screen is drawn (straight away if it has to announce it).
+ if(!S.need[o]||B.mode?.ai||S.cfg.diff!=='hard'||S.phase!=='choose')return;
+ const think=()=>{if(B!==b||!b.live||b.sent||S.d!==d||!b.pending)return;try{b.pending=aiThink(S,o)}catch(e){console.error('rival',e)}};if(S.cfg.reveal)think();else setTimeout(think,60)}
 async function submit(a){const S=B.S;if(B.busy||B.sent)return;
  if(B.online){B.sent=true;controls();B.net.send(S.d,a);const G=NET.game,op=G&&G.g.peers().find(p=>p.peer===G.peer);tryAdvance(op?.presence?.acts||{});return}
  const acts=[null,null];acts[B.me]=S.need[B.me]?a:{k:'pass'};acts[1-B.me]=B.pending;B.pending=null;B.sent=true;if(B.rec)B.rec.acts.push(JSON.parse(JSON.stringify(acts)));const ev=playStep(S,acts);B.sent=false;B.mode?.step?.(S);await play(ev);afterStep()}
@@ -1132,7 +1155,7 @@ function bind(){document.querySelectorAll('[data-go2]').forEach(b=>b.onclick=()=
   const fold=$('#kitFold');if(fold)fold.onclick=()=>{kitOpen=!kitOpen;render();$('#kitFold').focus()};
   document.querySelectorAll('[data-kit]').forEach(e=>e.onclick=()=>{const id=e.dataset.kit,less=e.previousElementSibling==null;cfg.kit=cleanBag({...cleanBag(cfg.kit||BAG_KIT,cfg.bag),[id]:+e.dataset.n},cfg.bag);save();render();
    const pair=[...document.querySelectorAll('[data-kit="'+id+'"]')];(pair[less?0:1].disabled?pair[less?1:0]:pair[less?0:1]).focus()});
-  document.querySelectorAll('[data-pool]').forEach(e=>e.onchange=()=>{const i=+e.dataset.pool;cfg.pool=e.checked?[...new Set([...cfg.pool,i])].sort((a,b)=>a-b):cfg.pool.filter(x=>x!==i);save();const n=$('.rFold summary .mute');if(n)n.textContent=cfg.pool.length+' of '+FIELDS.length});
+  document.querySelectorAll('[data-pool]').forEach(e=>e.onchange=()=>{const i=+e.dataset.pool;cfg.pool=e.checked?[...new Set([...cfg.pool,i])].sort((a,b)=>a-b):cfg.pool.filter(x=>x!==i);save();const n=$('.rFold summary .mute');if(n)n.textContent=poolHint();const rr=$('#rReset');if(rr)rr.disabled=rulesDefault()});
   document.querySelectorAll('[data-ban]').forEach(b=>b.onclick=()=>{cfg.ban=toggleOff(cfg.ban,b.dataset.ban);save();render()});const ba=$('#banAll');if(ba)ba.onclick=()=>{cfg.ban=[];save();render()};
   $('#rReset').onclick=async()=>{if(!await askYesNo('Restore default rules?','Format, difficulty, bag, allowed Pokémon and arenas go back to the defaults. Names stay.','Restore','danger'))return;cfg={...DEF_CFG,me:cfg.me,rival:cfg.rival};save();render()}}
  if(view==='result'){bindMomentum();const rm=$('#rsMode');if(rm)rm.onclick=()=>{const p=rm.dataset.mpage;B=null;MORE.page=p;go('more',true);window.scrollTo(0,0)};const ro=$('#rpOpen');if(ro)ro.onclick=()=>{const G=NET.game,r=G?.rec;replayOpen(B.rec||(r&&{v:r.v,seed:r.seed,cfg:cleanCfg(r.cfg),teams:r.teams,names:r.names,kits:r.kits,acts:r.log,me:G.host?0:1}),'result')}}

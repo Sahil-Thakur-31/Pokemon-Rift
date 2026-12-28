@@ -111,7 +111,7 @@ const koIn=(run,s,i)=>run.before[s][i]>0&&run.after[s][i]===0;
 const nameOf=(S,s,i)=>S.sides[s].team[i].name;
 function targetOf(S,me,a){const t=a.t!=null&&sideOf(a.t)!==me?a.t:posOf(1-me,0);const i=S.sides[sideOf(t)].on[slotOf(t)];return i>=0?{s:sideOf(t),i,m:S.sides[sideOf(t)].team[i]}:null}
 function hitter(run,s){let best=null,cur=null;for(const e of run.ev){if(e.k==='move')cur=e;else if(e.k==='hit'&&cur&&sideOf(e.s)===s&&sideOf(cur.s)!==s&&(!best||e.pct>best.pct))best={name:cur.name,mv:cur.mv,t:cur.t,pct:e.pct}}return best}
-function whyText(S,me,i,hit){if(!hit||hit.t==null||hit.t<0)return'';const m=S.sides[me].team[i],e=eff(hit.t,m.ty);return e===0?`: ${m.name} is immune to ${hit.mv}`:e<=.25?`: ${m.name} barely feels ${TY[hit.t]} moves`:e<1?`: ${m.name} resists ${hit.mv}`:''}
+function whyText(S,me,i,hit){if(!hit||hit.t==null||hit.t<0)return'';const m=S.sides[me].team[i],e=effNow(S,hit.t,m.ty);return e===0?`: ${m.name} is immune to ${hit.mv}`:e<=.25?`: ${m.name} barely feels ${TY[hit.t]} moves`:e<1?`: ${m.name} resists ${hit.mv}`:''}
 // How hard a foe hits, counting only the moves the player has seen it use: advice can't lean on moves nobody saw.
 function seenThreat(S,fp,tp){const f=act(S,fp);if(!f||f.fainted||f.recharging)return 0;return Math.max(0,...(f.usedMv||[]).filter(id=>f.mv.includes(id)&&!SLOW_HITS.has(MV[id].key)).map(id=>estDmg(S,fp,tp,id)))}
 const seenMax=(S,tp)=>Math.max(0,...foes(S,tp,false).map(f=>seenThreat(S,f,tp)));
@@ -155,7 +155,7 @@ function describeMistake(ctx,j){
   const dr=lost(r0,tr.s,tr.i),da=avgOf(best.runs,r=>lost(r,tg.s,tg.i)),koA=avgOf(best.runs,r=>koIn(r,tg.s,tg.i)?1:0),koR=koIn(r0,tr.s,tr.i);
   if(koR&&!(koA>=.5&&tg.i!==tr.i))return null;
   if(r0.ev.some(e=>e.k==='switch'&&sideOf(e.s)===tr.s))return null;
-  const missed=r0.ev.some(e=>e.k==='miss'&&sideOf(e.s)!==me),eA=effWord(eff(MV[m.mv[alt.i]].t,tg.m.ty)),eR=effWord(eff(MV[m.mv[real.i]].t,tr.m.ty));
+  const missed=r0.ev.some(e=>e.k==='miss'&&sideOf(e.s)!==me),eA=effWord(effNow(pre,MV[m.mv[alt.i]].t,tg.m.ty)),eR=effWord(effNow(pre,MV[m.mv[real.i]].t,tr.m.ty));
   const v={m:m.name,real:realMv,alt:altMv,foe:tr.m.name,tgt:tg.m.name,d:pct(dr),da:rough(da)};
   const did=missed?P('miss',[`{m}’s {real} missed {foe}`,`{m} went for {real} and missed`],v):koR?`${m.name}’s ${realMv} knocked out ${tr.m.name}`:dr<.01?P('zero',[`{m}’s {real} did nothing to {foe}`,`{real} bounced off {foe}`],v):eR==='resisted'||eR==='barely does anything'?P('res',[`{m}’s {real} was resisted and only did {d} to {foe}`,`{m} used {real}, which {foe} resists, for {d}`],v):P('chip',[`{m}’s {real} took {d} off {foe}`,`{m} used {real} for {d} on {foe}`],v);
   const sup=eA==='super effective'||eA==='four times super effective';

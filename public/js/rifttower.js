@@ -48,16 +48,16 @@ function towerTypeFor(pool,size){const cnt={};pool.forEach(s=>s.ty.forEach(t=>{c
 function towerFoe(r){const f=r.floor,st=towerScale(f),mine=r.team.map(b=>SP[sanitizeBuild(b).sp].dex);
  const nm=()=>TOWER_NAMES[towerRand(TOWER_NAMES.length)];
  // The Guardian is the only trainer with a varied, mixed-type team.
- if(st.boss){const team=runPick(runPool(st.bst[0]-30,st.bst[1]+40,mine),st.size).map(s=>build(s.id));
+ if(st.boss){const team=dressTeam(runPick(runPool(st.bst[0]-30,st.bst[1]+40,mine),st.size).map(s=>build(s.id)));
   return{name:'The Tower Guardian',title:`Keeper of Floor ${f}`,c:'#b46cff',boss:true,kind:'guardian',team:storedTeam(team)};}
  // Every other trainer specialises in a single type (Water Trainer, Fire Ace, Grass Specialist…).
  const pool=runPool(st.bst[0]-40,st.bst[1]+50,mine),t=towerTypeFor(pool,st.size);
- if(t>=0){const team=runPick(pool.filter(s=>s.ty.includes(t)),st.size).map(s=>build(s.id));
+ if(t>=0){const team=dressTeam(runPick(pool.filter(s=>s.ty.includes(t)),st.size).map(s=>build(s.id)));
   const name=st.specialist?`${TY[t]} Specialist`:st.elite?`${TY[t]} Ace`:`${TY[t]} Trainer`;
   const title=st.specialist?`Floor ${f} · type gym`:st.elite?`Floor ${f} · elite ace`:`${st.name} · Floor ${f}`;
   return{name,title,c:TC[t],boss:false,kind:st.kind,ty:t,team:storedTeam(team)};}
  // Rare fallback when no single type has enough members in range: a mixed team.
- const team=runPick(pool,st.size).map(s=>build(s.id));
+ const team=dressTeam(runPick(pool,st.size).map(s=>build(s.id)));
  return{name:`${st.name} ${nm()}`,title:`Floor ${f}`,c:'#89a6ff',boss:false,kind:st.kind,team:storedTeam(team)};}
 const towerLive=()=>B?.live&&B.mode?.k==='tower';
 // A floor battle that was going when the app closed.
@@ -89,7 +89,7 @@ function towerBattle(){if(towerLive()){view='battle';render();return}const r=tow
  if(!r.foe){r.foe=towerFoe(r);towerSet(r);}
  r.reached=Math.max(r.reached||0,r.floor);towerMark(r,r.floor);towerSet(r);
  // A floor battle that was going when the app closed carries on from its last turn (or counts, if that turn ended it).
- if(r.live?.rec&&r.live.rec.v!==BATTLE_VERSION){r.live=null;towerSet(r);modal('<h3>Battle restarts</h3><p>The game was updated while this floor was paused, so the battle starts again from the beginning. Your team is as it was.</p><button id="mclose">OK</button>');}
+ if(r.live?.rec&&!RECORD_OK(r.live.rec.v)){r.live=null;towerSet(r);modal('<h3>Battle restarts</h3><p>The game was updated while this floor was paused, so the battle starts again from the beginning. Your team is as it was.</p><button id="mclose">OK</button>');}
  if(r.live?.bid&&r.live.rec?.acts){let S;try{S=rpStateAt(r.live.rec,r.live.rec.acts.length);}catch{S=null;}
   if(S&&S.phase==='over'){towerAfter(S,r.live.bid);render();return;}
   if(S)return towerFight(r,S,r.live);}
