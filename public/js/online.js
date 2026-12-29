@@ -9,7 +9,7 @@ const ME=(()=>{let p=ls.get('profile',null);
  if(!p||typeof p!=='object'||!/^[0-9a-f]{16}$/.test(p.id))p={id:hex(8),about:'',joined:Date.now()};
  p.about=typeof p.about==='string'?p.about.slice(0,160):'';p.joined=+p.joined||Date.now();ls.set('profile',p);return p})();
 // In a browser every tab is a separate player (for trying it out on one computer).
-const PEER=(()=>{if(NET.native)return ME.id;try{let t=sessionStorage.getItem('ca6_tabPeer');if(!/^[0-9a-f]{16}$/.test(t||'')){t=hex(8);sessionStorage.setItem('ca6_tabPeer',t)}return t}catch{return hex(8)}})();
+let PEER=(()=>{if(NET.native)return ME.id;try{let t=sessionStorage.getItem('ca6_tabPeer');if(!/^[0-9a-f]{16}$/.test(t||'')){t=hex(8);sessionStorage.setItem('ca6_tabPeer',t)}return t}catch{return hex(8)}})();
 function guestTag(){let t=ls.get('guestTag','');if(!/^[0-9A-F]{4}$/.test(t)){t=hex(2).toUpperCase();ls.set('guestTag',t)}return t}
 const guestLabel=()=>'Guest '+guestTag();
 // The trainer name is the one in Rules. Left at "Guest", the player shows up as "Guest" and a tag.
@@ -158,9 +158,16 @@ function lanRoom(){
   }
  }
  async function answer(op,data){if(op==='profile')return publicMe();if(op==='watch'&&typeof watchAnswer==='function')return watchAnswer(data);throw Error('Unknown request.')}
+ // Another phone with this phone's id: Android copied the game to a new phone and both are in use. Neither would see the other,
+ // so one of them (the lower b, which both can tell) takes a new id, once it is not in a battle or a cup.
+ let twinB='',twinN=0;
+ function twin(b){if(!NET.native||typeof b!=='string'||!(boot<b))return;if(b!==twinB){twinB=b;twinN=0}
+  if(++twinN<3||NET.game||B?.online&&B.live||CUP.id)return;
+  twinN=0;ME.id=PEER=hex(8);ls.set('profile',ME);publish()}
  function receive(host,text){
   if(dead)return;const d=netRead(text);
-  if(!d||d.r!==PROTO||typeof d.id!=='string'||!/^[0-9a-f]{16}$/.test(d.id)||d.id===PEER)return;
+  if(!d||d.r!==PROTO||typeof d.id!=='string'||!/^[0-9a-f]{16}$/.test(d.id))return;
+  if(d.id===PEER){if(d.t==='s')twin(d.b);return}
   if(d.t==='s'){
    // b changes when their app restarts: its count of states starts again, whatever their clock says.
    const o=others.get(d.id),v=+d.v||0,b=typeof d.b==='string'?d.b.slice(0,16):'';if(o){if(o.host!==host)return;o.seen=Date.now();if(b===o.b&&v<=o.v)return}

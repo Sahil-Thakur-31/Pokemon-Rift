@@ -25,10 +25,24 @@ function hpOf(S){return S.sides.map(sd=>sd.team.map(m=>m.fainted?0:Math.max(0,m.
 // Seed 0 keeps the battle's own luck, so the choice that was really made shows exactly what happened.
 function rollout(pre,acts,me,seed){
  const c=coachClone(pre);c.cfg={...c.cfg,diff:'hard'};if(seed)c.r=(c.r^Math.imul(seed,0x9E3779B1))|0;
- const before=hpOf(c),ev=step(c,coachClone(acts)),after=hpOf(c);let turns=0,guard=0;
+ const before=hpOf(c),ev=step(c,coachClone(acts)),after=hpOf(c),did=turnHits(pre,ev,c);let turns=0,guard=0;
  while(c.phase!=='over'&&turns<COACH_DEPTH&&guard++<10){if(c.phase==='choose')turns++;step(c,[0,1].map(s=>c.need[s]?aiChoose(c,s):{k:'pass'}))}
- return{v:worth(c,me),ev,before,after,end:hpOf(c),won:c.phase==='over'?(c.winner===me?1:c.winner===-1?0:-1):0,mine:alive(c,me),theirs:alive(c,1-me),hp:sideHP(c,me)-sideHP(c,1-me),turns};
+ return{v:worth(c,me),ev,did,before,after,end:hpOf(c),won:c.phase==='over'?(c.winner===me?1:c.winner===-1?0:-1):0,mine:alive(c,me),theirs:alive(c,1-me),hp:sideHP(c,me)-sideHP(c,1-me),turns};
 }
+// What the moves themselves did in a turn, as in the battle log: hits on the other side ({by, s, i, pct}), knockouts by a move,
+// and who got to use a move. Recoil, Life Orb, poison and the like belong to nobody's move.
+function turnHits(pre,ev,post){
+ const at=new Map(),hits=[],kos=[],used=new Set();let cur=null;
+ for(const s of[0,1])pre.sides[s].on.forEach((i,k)=>{if(i>=0)at.set(posOf(s,k),i)});
+ ev.forEach((e,n)=>{if(n===ev.late)cur=null;const s=e.s,side=typeof s==='number'?sideOf(s):-1,i=at.get(s);
+  if(e.k==='switch')at.set(s,e.i);
+  else if(e.k==='move'){cur=e.lands||i==null?null:{s:side,i,name:e.name,mv:e.mv,t:e.t};if(cur)used.add(side+'.'+i)}
+  else if(e.k==='hit'&&cur&&side!==cur.s&&i!=null)hits.push({by:cur,s:side,i,pct:(e.pct||0)/100});
+  else if(e.k==='faint'&&i!=null&&moveKO(cur,side,pre,post))kos.push({by:cur,s:side,i})});
+ return{hits,kos,used};
+}
+// Did this move knock out a Pokémon of that side? The engine keeps count.
+const moveKO=(cur,side,pre,post)=>!!cur&&cur.i!=null&&(cur.side??cur.s)!==side&&post.sides[cur.side??cur.s].team[cur.i].sx.ko>pre.sides[cur.side??cur.s].team[cur.i].sx.ko;
 const sameAct=(a,b)=>a.k===b.k&&(a.k==='move'?a.i===b.i&&(a.t??null)===(b.t??null):a.k==='switch'?a.to===b.to:a.k==='item'?a.id===b.id&&a.on===b.on:true);
 // Everything the Pokémon in this slot could have done instead.
 function coachOptions(S,s,k,taken){
@@ -81,10 +95,11 @@ function battleStory(hist,me){
   steps.push({idx,turn:rec.pre.turn,pre:rec.pre,post:S,before:worth(rec.pre,me),after:worth(S,me),phase:rec.pre.phase});
   const at=new Map(),hp=new Map();for(const s of[0,1])rec.pre.sides[s].on.forEach((i,k)=>{if(i>=0){at.set(posOf(s,k),i);hp.set(posOf(s,k),rec.pre.sides[s].team[i].hp)}});
   if(choose)for(const[p,i]of at)if(sideOf(p)===me&&!rec.pre.sides[me].team[i].fainted)mine[i].field++;
-  let cur=null,lastHp=null;const moved=new Set(),cameIn=new Set(),turnFaints=[];
-  for(const e of ev){
-   if(e.k==='switch'){at.set(e.s,e.i);hp.set(e.s,e.hp);if(sideOf(e.s)===me&&choose){switches++;cameIn.add(e.s)}}
-   else if(e.k==='move'){const side=sideOf(e.s),i=at.get(e.s);cur={...e,side,i};moved.add(e.s);
+  let cur=null,lastHp=null;const cameIn=new Set(),turnFaints=[];
+  for(const[n,e]of ev.entries()){if(n===ev.late)cur=null;
+   if(e.k==='move'&&e.lands)cur=null;
+   else if(e.k==='switch'){at.set(e.s,e.i);hp.set(e.s,e.hp);if(sideOf(e.s)===me&&choose){switches++;cameIn.add(e.s)}}
+   else if(e.k==='move'){const side=sideOf(e.s),i=at.get(e.s);cur={...e,side,i};
     if(i!=null){const x=side===me?mine[i]:theirs[i];x.used++;if(isSetup(moveByName(e.mv)))x.setups.push(e.mv)}}
    else if(e.k==='hit'&&cur){const ti=at.get(e.s),amt=(e.pct||0)/100;
     if(cur.side===me&&sideOf(e.s)===op&&cur.i!=null){mine[cur.i].dealt+=amt;mine[cur.i].effs.push(e.e);if(ti!=null)theirs[ti].taken+=amt}
@@ -95,11 +110,12 @@ function battleStory(hist,me){
    else if(e.k==='hp'){lastHp={s:e.s,from:hp.get(e.s),to:e.hp,max:e.max};hp.set(e.s,e.hp)}
    else if(e.k==='msg'&&typeof e.s==='string'){
     if(/^Jagged shards dig into|is hurt by the spikes/.test(e.s)&&lastHp&&sideOf(lastHp.s)===me&&lastHp.from!=null){hazard+=Math.max(0,lastHp.from-lastHp.to)/lastHp.max;hzKinds.add(/Jagged/.test(e.s)?'Stealth Rock':'Spikes')}
-    if(/fully paralyzed|is paralyzed! It can't move|is frozen solid|flinched and couldn/.test(e.s)&&rec.pre.sides[me].team.some(m=>e.s.startsWith(m.name)))luck.push({turn:rec.pre.turn,s:e.s.replace(/!$/,'')})}
-   else if(e.k==='faint'){const s=sideOf(e.s),i=at.get(e.s);if(i==null)continue;const by=cur&&cur.side!==s&&cur.i!=null?cur:null;
+    if(/fully paralyzed|is paralyzed! It can't move|is frozen solid|flinched and couldn/.test(e.s)&&e.c===(me?'r':'b')&&rec.pre.sides[me].team.some(m=>e.s.startsWith(m.name)))luck.push({turn:rec.pre.turn,s:e.s.replace(/!$/,'')})}
+   else if(e.k==='faint'){const s=sideOf(e.s),i=at.get(e.s);if(i==null)continue;const by=moveKO(cur,s,rec.pre,S)?cur:null;
     if(s===me){deaths.push({idx,turn:rec.pre.turn,i,by});turnFaints.push({p:e.s,i,by});if(by)theirs[by.i].ko++}
     else if(by)mine[by.i].ko++}}
-  if(choose){const acts=coachSlots(rec.pre,rec.acts[me]);for(const f of turnFaints)if(!moved.has(f.p)&&acts[slotOf(f.p)]?.k==='move')early.push({turn:rec.pre.turn,i:f.i,by:f.by})}
+  if(choose){const acts=coachSlots(rec.pre,rec.acts[me]);// Paralysed, asleep or flinching is not too slow: its turn did come.
+   for(const f of turnFaints)if((S.sides[me].team[f.i].acts|0)===(rec.pre.sides[me].team[f.i].acts|0)&&acts[slotOf(f.p)]?.k==='move')early.push({turn:rec.pre.turn,i:f.i,by:f.by})}
  });
  return{mine,theirs,steps,deaths,early,luck,ailments,switches,freeHits,hazard,hzKinds:[...hzKinds]};
 }
@@ -108,9 +124,14 @@ function battleStory(hist,me){
 const lost=(run,s,i)=>Math.max(0,run.before[s][i]-run.after[s][i]);
 const avgOf=(runs,fn)=>runs.reduce((a,r)=>a+fn(r),0)/runs.length;
 const koIn=(run,s,i)=>run.before[s][i]>0&&run.after[s][i]===0;
+// What moves took off a Pokémon this turn: by one attacker (by), or by all of its foes.
+const isBy=(h,by,s,i)=>h.s===s&&h.i===i&&(!by||h.by.s===by.s&&h.by.i===by.i);
+const dealt=(run,by,s,i)=>run.did.hits.reduce((a,h)=>a+(isBy(h,by,s,i)?h.pct:0),0);
+const koBy=(run,by,s,i)=>run.did.kos.some(h=>isBy(h,by,s,i));
 const nameOf=(S,s,i)=>S.sides[s].team[i].name;
 function targetOf(S,me,a){const t=a.t!=null&&sideOf(a.t)!==me?a.t:posOf(1-me,0);const i=S.sides[sideOf(t)].on[slotOf(t)];return i>=0?{s:sideOf(t),i,m:S.sides[sideOf(t)].team[i]}:null}
-function hitter(run,s){let best=null,cur=null;for(const e of run.ev){if(e.k==='move')cur=e;else if(e.k==='hit'&&cur&&sideOf(e.s)===s&&sideOf(cur.s)!==s&&(!best||e.pct>best.pct))best={name:cur.name,mv:cur.mv,t:cur.t,pct:e.pct}}return best}
+// The move that took the most off this Pokémon.
+function hitter(run,s,i){const m=new Map();for(const h of run.did.hits)if(isBy(h,null,s,i)){const x=m.get(h.by)||{name:h.by.name,mv:h.by.mv,t:h.by.t,pct:0};x.pct+=h.pct;m.set(h.by,x)}return[...m.values()].sort((a,b)=>b.pct-a.pct)[0]||null}
 function whyText(S,me,i,hit){if(!hit||hit.t==null||hit.t<0)return'';const m=S.sides[me].team[i],e=effNow(S,hit.t,m.ty);return e===0?`: ${m.name} is immune to ${hit.mv}`:e<=.25?`: ${m.name} barely feels ${TY[hit.t]} moves`:e<1?`: ${m.name} resists ${hit.mv}`:''}
 // How hard a foe hits, counting only the moves the player has seen it use: advice can't lean on moves nobody saw.
 function seenThreat(S,fp,tp){const f=act(S,fp);if(!f||f.fainted||f.recharging)return 0;return Math.max(0,...(f.usedMv||[]).filter(id=>f.mv.includes(id)&&!SLOW_HITS.has(MV[id].key)).map(id=>estDmg(S,fp,tp,id)))}
@@ -149,36 +170,37 @@ function describeMistake(ctx,j){
   if(!why&&!open)return null;
   return{type:'send',turn:tn,head:P('h',[`${y} was the right call`,`Send ${y} next time`,`Wrong Pokémon in`]),text:P('t',ko?[`After the knockout you sent in ${x}. `,`You picked ${x} to come in. `]:[`You brought in ${x}. `,`You picked ${x} to come in. `])+(why||`${y} would have ${gt}.`)+aftermath(ctx,j,real.to,best),w:gain}}
  if(!m)return null;
- const realMv=real.k==='move'?MV[m.mv[real.i]]?.n:null,altMv=alt.k==='move'?MV[m.mv[alt.i]]?.n:null,foeHit=hitter(r0,me);
+ const realMv=real.k==='move'?MV[m.mv[real.i]]?.n:null,altMv=alt.k==='move'?MV[m.mv[alt.i]]?.n:null,foeHit=hitter(r0,me,real.k==='switch'?real.to:myI),mover={s:me,i:myI};
  if(real.k==='move'&&alt.k==='move'){
   const tg=targetOf(pre,me,alt),tr=targetOf(pre,me,real);if(!tg||!tr)return null;
-  const dr=lost(r0,tr.s,tr.i),da=avgOf(best.runs,r=>lost(r,tg.s,tg.i)),koA=avgOf(best.runs,r=>koIn(r,tg.s,tg.i)?1:0),koR=koIn(r0,tr.s,tr.i);
+  const dr=dealt(r0,mover,tr.s,tr.i),da=avgOf(best.runs,r=>dealt(r,mover,tg.s,tg.i)),koA=avgOf(best.runs,r=>koBy(r,mover,tg.s,tg.i)?1:0),koR=koIn(r0,tr.s,tr.i);
+  const rm=MV[m.mv[real.i]],noHit=rm.c==='X'||SLOW_HITS.has(rm.key)||!!rm.e.two; // not a move that does damage right away
   if(koR&&!(koA>=.5&&tg.i!==tr.i))return null;
   if(r0.ev.some(e=>e.k==='switch'&&sideOf(e.s)===tr.s))return null;
   const missed=r0.ev.some(e=>e.k==='miss'&&sideOf(e.s)!==me),eA=effWord(effNow(pre,MV[m.mv[alt.i]].t,tg.m.ty)),eR=effWord(effNow(pre,MV[m.mv[real.i]].t,tr.m.ty));
   const v={m:m.name,real:realMv,alt:altMv,foe:tr.m.name,tgt:tg.m.name,d:pct(dr),da:rough(da)};
-  const did=missed?P('miss',[`{m}’s {real} missed {foe}`,`{m} went for {real} and missed`],v):koR?`${m.name}’s ${realMv} knocked out ${tr.m.name}`:dr<.01?P('zero',[`{m}’s {real} did nothing to {foe}`,`{real} bounced off {foe}`],v):eR==='resisted'||eR==='barely does anything'?P('res',[`{m}’s {real} was resisted and only did {d} to {foe}`,`{m} used {real}, which {foe} resists, for {d}`],v):P('chip',[`{m}’s {real} took {d} off {foe}`,`{m} used {real} for {d} on {foe}`],v);
+  const did=missed?P('miss',[`{m}’s {real} missed {foe}`,`{m} went for {real} and missed`],v):koBy(r0,mover,tr.s,tr.i)?`${m.name}’s ${realMv} knocked out ${tr.m.name}`:!r0.did.used.has(me+'.'+myI)?`${m.name} never got to use ${realMv}`:dr<.01&&noHit?`${m.name} used ${realMv}`:dr<.01?P('zero',[`{m}’s {real} did nothing to {foe}`,`{real} bounced off {foe}`],v):eR==='resisted'||eR==='barely does anything'?P('res',[`{m}’s {real} was resisted and only did {d} to {foe}`,`{m} used {real}, which {foe} resists, for {d}`],v):P('chip',[`{m}’s {real} took {d} off {foe}`,`{m} used {real} for {d} on {foe}`],v);
   const sup=eA==='super effective'||eA==='four times super effective';
   const could=koA>=.5&&!koR?P('ko',[`{alt}${sup?` (${eA})`:''} would have knocked {tgt} out on the spot`,`{alt}${sup?`, ${eA},`:''} finishes {tgt} right there`],v):da>dr+.08&&!koR?P('more',[`{alt} would have taken about {da}${sup?`: it’s ${eA}`:''}`,`{alt} does about {da}${sup?`, ${eA}`:''}`],v):open?`${altMv} would have ${gt}`:null;if(!could)return null;
   return{type:'move',turn,head:P('h',koA>=.5&&!koR?[`Missed a knockout`,`${altMv} would have finished it`,`Knockout left on the table`]:[`${altMv} was the better move`,`Wrong move`,`More damage was there`]),text:cap(did)+'. '+cap(could)+'.'+aftermath(ctx,j,myI,best),w:gain}}
  if(real.k!=='switch'&&alt.k==='switch'){
-  const y=nameOf(pre,me,alt.to),took=lost(r0,me,myI),ko=koIn(r0,me,myI),yTook=avgOf(best.runs,r=>lost(r,me,alt.to)),ts=threatSwap(pre,posOf(me,k),alt.to);
+  const y=nameOf(pre,me,alt.to),took=foeHit?.pct||0,ko=koBy(r0,null,me,myI),yTook=avgOf(best.runs,r=>dealt(r,null,me,alt.to)),yLost=avgOf(best.runs,r=>lost(r,me,alt.to)),ts=threatSwap(pre,posOf(me,k),alt.to);
   const src=foeHit?`${foeHit.name}’s ${foeHit.mv}`:'',v={m:m.name,y,src:src||'that attack',by:src?` by ${src}`:'',to:src?` to ${src}`:'',from:src?` from ${src}`:'',t:pct(took),u:yTook<.02?'no damage':rough(yTook),only:yTook<.02?'nothing':'only '+rough(yTook),why:whyText(pre,me,alt.to,foeHit)};
   // Was that hit visible beforehand: announced, used before, or of the attacker's own type?
   const fh=foeHit&&pre.sides[op].team.find(f=>f.name===foeHit.name),fid=foeHit&&MV.findIndex(x=>x.n===foeHit.mv),vis=open||!!fh&&((fh.usedMv||[]).includes(fid)||(fh.ill?fh.ill.ty:fh.ty).includes(foeHit.t));
   let text;
-  if(ko&&yTook<.9&&vis)text=P('ko',[`{m} stayed in and got knocked out{by}. {y} could have come in and taken it{why}.`,`Leaving {m} in was costly: it fainted{to}. {y} takes that hit for {u}{why}.`,`{m} was a sitting duck for {src}. {y} was the safe switch{why}.`],v);
+  if(ko&&yLost<.9&&vis)text=P('ko',[`{m} stayed in and got knocked out{by}. {y} could have come in and taken it{why}.`,`Leaving {m} in was costly: it fainted{to}. {y} takes that hit for {u}{why}.`,`{m} was a sitting duck for {src}. {y} was the safe switch{why}.`],v);
   else if(!ko&&took<=.05&&ts&&ts.now>ts.then+.15)text=P('thr',[`{m} stayed in, but ${ts.foe.name} can hit it for about ${rough(Math.min(ts.now,1))}. {y} takes only ${rough(Math.min(ts.then,1))} from it.`,`${ts.foe.name} threatened {m} with about ${rough(Math.min(ts.now,1))} a hit. That’s the moment to bring in {y} (only ${rough(Math.min(ts.then,1))}).`],v);
-  else if(yTook<took-.1&&vis)text=P('dmg',[`{m} stayed in and took {t}{from}. {y} would have taken {only}{why}.`,`{m} soaked up {t}{from}; {y} was the better wall here ({u}{why}).`],v);
+  else if(yTook<took-.1&&yLost<lost(r0,me,myI)-.1&&vis)text=P('dmg',[`{m} stayed in and took {t}{from}. {y} would have taken {only}{why}.`,`{m} soaked up {t}{from}; {y} was the better wall here ({u}{why}).`],v);
   else if(open)text=`${m.name} stayed in${realMv?` to use ${realMv}`:''}. Switching to ${y} would have ${gt}.`;else return null;
   return{type:'stay',turn,head:P('h',ko?[`Should have switched out`,`Get out of there`,`Switch to ${y}`]:[`Switch to ${y}`,`Time to switch`,`Bad matchup to stay in`]),text:text+aftermath(ctx,j,myI,best,ko),w:gain}}
  if(real.k==='switch'&&alt.k==='move'){
-  const x=nameOf(pre,me,real.to),xTook=lost(r0,me,real.to),tg=targetOf(pre,me,alt),da=tg?avgOf(best.runs,r=>lost(r,tg.s,tg.i)):0,koA=tg?avgOf(best.runs,r=>koIn(r,tg.s,tg.i)?1:0):0;
+  const x=nameOf(pre,me,real.to),xTook=dealt(r0,null,me,real.to),tg=targetOf(pre,me,alt),da=tg?avgOf(best.runs,r=>dealt(r,mover,tg.s,tg.i)):0,koA=tg?avgOf(best.runs,r=>koBy(r,mover,tg.s,tg.i)?1:0):0;
   const came=xTook>.05?P('c',[`You pulled ${m.name} out and ${x} took ${pct(xTook)} coming in`,`${x} came in and ate ${pct(xTook)}`]):`You switched ${m.name} out for ${x}`;
   const could=tg&&koA>=.5?`${m.name} could have stayed and knocked ${tg.m.name} out with ${altMv}`:tg&&da>.1?`${m.name} could have stayed and hit ${tg.m.name} with ${altMv} for about ${rough(da)}`:open?`staying in with ${altMv} would have ${gt}`:null;if(!could)return null;
   return{type:'switchOut',turn,head:P('h',[`Stay in and attack`,`No need to switch`,`${m.name} had this`]),text:`${came}. ${cap(could)}.`+aftermath(ctx,j,real.to,best),w:gain}}
  if(real.k==='switch'&&alt.k==='switch'){
-  const x=nameOf(pre,me,real.to),y=nameOf(pre,me,alt.to),xTook=lost(r0,me,real.to),yTook=avgOf(best.runs,r=>lost(r,me,alt.to)),wy=whyText(pre,me,alt.to,foeHit);
+  const x=nameOf(pre,me,real.to),y=nameOf(pre,me,alt.to),xTook=foeHit?.pct||0,yTook=avgOf(best.runs,r=>dealt(r,null,me,alt.to)),wy=whyText(pre,me,alt.to,foeHit);
   if(yTook>=xTook-.1&&!open)return null;
   const text=yTook>=xTook-.1?`You brought in ${x}. ${y} would have ${gt}.`:P('t',[`${x} came in and took ${pct(xTook)}${foeHit?` from ${foeHit.mv}`:''}. ${y} would have taken ${yTook<.02?'nothing':'about '+rough(yTook)}${wy}.`,`Switching to ${x} cost ${pct(xTook)}${foeHit?` to ${foeHit.mv}`:''}. ${y} was the cleaner switch (${yTook<.02?'no damage':'about '+rough(yTook)}${wy}).`]);
   return{type:'switchPick',turn,head:P('h',[`${y} was the better switch`,`Wrong switch`]),text:text+aftermath(ctx,j,real.to,best),w:gain}}
@@ -196,6 +218,8 @@ function verdict(ctx){
  const sweeper=story.theirs.map((x,i)=>({...x,i})).filter(x=>x.ko>=3).sort((a,b)=>b.ko-a.ko)[0],mvp=story.mine.map((x,i)=>({...x,i})).sort((a,b)=>b.ko-a.ko||b.dealt-a.dealt)[0];
  const star=mvp&&mvp.ko>=2?' '+phrase(ctx,'vs',[`${S.sides[me].team[mvp.i].name} did the heavy lifting with ${mvp.ko} knockouts.`,`${S.sides[me].team[mvp.i].name} was your star: ${mvp.ko} knockouts.`],{}):'';
  const P=(k,l)=>phrase(ctx,'v'+k,l,{});
+ // Who was ahead, read off the momentum graph shown on the same screen (within .05 counts as even there).
+ const line=momentumSeries(S,me).slice(1).map(p=>p[0]),led=line.filter(v=>v>.05).length,behind=line.filter(v=>v<-.05).length;
  if(S.forfeit!=null&&last){const a=alive(last.post,me),b=alive(last.post,op),n=`${turns} turn${turns===1?'':'s'}`;
   if(S.forfeit===me)return a>b?`You forfeited after ${n} while ahead ${a}–${b}. That one was still yours to win.`:a<b?`You forfeited after ${n}, down ${a}–${b}.`:`You forfeited after ${n} with both sides level at ${a}–${b}.`;
   return a>b?`${rival} forfeited after ${n}, with you ahead ${a}–${b}.`:a<b?`${rival} forfeited after ${n}, even though they were ahead ${b}–${a}.`:`${rival} forfeited after ${n} with both sides level at ${a}–${b}.`}
@@ -204,13 +228,16 @@ function verdict(ctx){
  if(won){
   if(worst.v<=-1.3&&worst.a<worst.b)return P('cb',[`What a comeback. On turn ${worst.turn} you were down ${worst.a} Pokémon to ${worst.b}, and you still won.`,`You were behind ${worst.a}–${worst.b} on turn ${worst.turn} and turned it around. Great fight back.`,`Down ${worst.a}–${worst.b} on turn ${worst.turn} and you still pulled it out — that takes nerve.`,`Written off at ${worst.a}–${worst.b} on turn ${worst.turn}, you clawed the whole thing back.`])+star;
   if(left.length===1&&left[0].hp/left[0].maxhp<.35)return P('cl',[`Close one. ${left[0].name} won it alone with ${pct(left[0].hp/left[0].maxhp)} HP left.`,`That went down to the wire: ${left[0].name} was your last Pokémon standing, on ${pct(left[0].hp/left[0].maxhp)}.`,`${left[0].name} finished the job on fumes — ${pct(left[0].hp/left[0].maxhp)} HP to spare.`,`Right to the edge: ${left[0].name} closed it out with only ${pct(left[0].hp/left[0].maxhp)} left.`]);
-  if(worst.v>-.5)return P('cw',[`A controlled win: you were never really behind and finished with ${nWord(left.length)} Pokémon left.`,`Clean win in ${tw}. ${rival} never got ahead of you.`,`You dictated that one start to finish — ${nWord(left.length)} Pokémon still up at the end.`,`Never in doubt: you kept the lead the whole way and closed with ${nWord(left.length)} left.`])+star;
+  if(!left.length)return P('w0',[`You won with nobody left standing: ${rival}’s last Pokémon went down just before yours.`,`As close as a win gets: both last Pokémon fell, and ${rival}’s fell first.`])+star;
+  if(!behind&&led)return P('cw',[`A controlled win: you were never really behind and finished with ${nWord(left.length)} Pokémon left.`,`Clean win in ${tw}. ${rival} never got ahead of you.`,`You dictated that one start to finish — ${nWord(left.length)} Pokémon still up at the end.`,`Never in doubt: you kept the lead the whole way and closed with ${nWord(left.length)} left.`])+star;
   return P('w',[`You won in ${tw} with ${nWord(left.length)} Pokémon left.`,`A win, with ${nWord(left.length)} still standing at the end.`,`That’s the win — ${nWord(left.length)} Pokémon to spare after ${tw}.`,`Job done in ${tw}, ${nWord(left.length)} still on their feet.`])+star;
  }
  if(sweeper){const f=S.sides[op].team[sweeper.i],ups=[...new Set(sweeper.setups)];return P('sw',[`${f.name} ran through your team: ${sweeper.ko} of your Pokémon fell to it.`,`This one was all about ${f.name}. It knocked out ${sweeper.ko} of your team on its own.`,`${f.name} went unanswered and took ${sweeper.ko} of your Pokémon with it.`,`One Pokémon decided this: ${f.name} swept ${sweeper.ko} of your team.`])+(ups.length?` It set up with ${andList(ups)} first.`:'')}
  if(best.v>=1.2&&best.a>best.b)return P('th',[`You had this one: up ${best.a}–${best.b} on turn ${best.turn}, then it slipped away.`,`You were ahead ${best.a}–${best.b} on turn ${best.turn}. The lead didn’t hold.`,`Turn ${best.turn} had you in front ${best.a}–${best.b} — that’s the lead that got away.`,`${best.a}–${best.b} up on turn ${best.turn}, and it unravelled from there.`]);
  if(theirsLeft.length===1&&theirsLeft[0].hp/theirsLeft[0].maxhp<.35)return P('nm',[`So close. ${rival} won with only ${theirsLeft[0].name} left, on ${pct(theirsLeft[0].hp/theirsLeft[0].maxhp)} HP.`,`One more hit and it was yours: ${theirsLeft[0].name} survived on ${pct(theirsLeft[0].hp/theirsLeft[0].maxhp)}.`,`A whisker away — ${theirsLeft[0].name} held on at ${pct(theirsLeft[0].hp/theirsLeft[0].maxhp)} for ${rival}.`,`You nearly had it: ${rival}’s ${theirsLeft[0].name} scraped through on ${pct(theirsLeft[0].hp/theirsLeft[0].maxhp)}.`]);
- const ledN=lead.filter(x=>x.v>.05).length;if(lead.length>2&&ledN*2>=lead.length)return P('lf',[`You led for much of it, but ${rival} finished stronger.`,`Ahead for most of the battle, but ${rival} closed it out.`,`You were in front most of the way; ${rival} just had the better endgame.`,`The lead was yours for much of ${tw}, then ${rival} found another gear.`]);
+ if(!theirsLeft.length)return P('l0',[`As close as it gets: both last Pokémon went down, and yours fell first.`,`Nobody was left on either side. Your last Pokémon went down just before ${rival}’s.`]);
+ if(line.length>2&&led*2>line.length)return P('lf',[`You led for much of it, but ${rival} finished stronger.`,`Ahead for most of the battle, but ${rival} closed it out.`,`You were in front most of the way; ${rival} just had the better endgame.`,`The lead was yours for much of ${tw}, then ${rival} found another gear.`]);
+ if(led||behind*2<=line.length)return P('le',[`${rival} won in ${tw} with ${nWord(theirsLeft.length)} Pokémon left.`,`Lost in ${tw}. ${rival} had ${nWord(theirsLeft.length)} Pokémon left at the end.`]);
  return P('l',[`${rival} took control early and kept it, finishing with ${nWord(theirsLeft.length)} Pokémon left.`,`A tough one. ${rival} stayed ahead for most of the ${tw}.`,`${rival} grabbed the lead early and never let you back in — ${nWord(theirsLeft.length)} left at the end.`,`Not your day: ${rival} set the pace from the start and held it through ${tw}.`]);
 }
 
@@ -222,7 +249,9 @@ function patterns(ctx,mistakes){
  const top=story.theirs.map((x,i)=>({...x,i})).sort((a,b)=>b.ko-a.ko||b.dealt-a.dealt)[0];
  if(top&&total>0&&(top.dealt/total>=.35||top.ko>=2)){
   const f=foesT[top.i],mv=Object.entries(top.moves).sort((a,b)=>b[1]-a[1])[0],t=mv?top.types[mv[0]]:-1,share=Math.round(top.dealt/total*100);
-  const res=t>=0?team.filter(m=>eff(t,m.ty)<1).sort((a,b)=>eff(t,a.ty)-eff(t,b.ty)).slice(0,2):[],cover=t>=0?TY.map((n,i)=>i).filter(i=>eff(t,[i])<1).slice(0,3).map(i=>TY[i]):[];
+  // How much of that type each of yours takes, with its ability (Levitate, Flash Fire…).
+  const takes=m=>ign(f)?eff(t,m.ty):tgMult(t,m.ty,TG_O0(),tgAbKey(m.ability));
+  const res=t>=0?team.filter(m=>takes(m)<1).sort((a,b)=>takes(a)-takes(b)).slice(0,2):[],cover=t>=0?TY.map((n,i)=>i).filter(i=>eff(t,[i])<1).slice(0,3).map(i=>TY[i]):[];
   const ups=[...new Set(top.setups)],faster=team.every(m=>m.st[5]<f.st[5]);
   let text=share<35?`${f.name} knocked out ${nWord(top.ko)} of your team${ups.length?'':` with ${mv?mv[0]:'its attacks'}`}`:P('tA',[`${f.name} did ${share}% of the damage your team took${top.ko?` and knocked out ${nWord(top.ko)} of your team`:''}`,`${f.name} was the real problem: ${share}% of all the damage you took${top.ko?`, ${top.ko} knockout${top.ko>1?'s':''}`:''}`]);
   if(ups.length)text+=P('tU',[`, after setting up with ${andList(ups)}`,`. It boosted with ${andList(ups)} and got free rein`]);

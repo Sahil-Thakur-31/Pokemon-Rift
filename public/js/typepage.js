@@ -287,7 +287,7 @@ function bindTypes(){const p=$('#tgPage');if(!p)return;if(TG.tab==='chart')tgCha
   if(d.tgteam!=null){const b=team[+d.tgteam];if(!b)return;TG.pick=(b.ty&&b.ty.length?b.ty:dxTypes(SP[b.sp])).slice(0,2);TG.o.ab=tgAbKey(b.ab);TG.o.balloon=b.it==='balloon';tgRefresh();return}
   if(d.tgopen){TG.pick=num(d.tgopen);TG.tab='match';tgRefresh();window.scrollTo(0,0);return}
   if(d.tgmon!=null){dxOpenFrom(+d.tgmon,'Type dictionary');return}
-  if(d.tgdex!=null){DX.f=DX_F0();DX.q='';DX.f.types=num(d.tgdex);DX.f.tcount=d.tgexact?DX.f.types.length:0;DX.open=false;go('dex');return}
+  if(d.tgdex!=null){DX.f=DX_F0();DX.f.hide=[...tgHide()];DX.q='';DX.f.types=num(d.tgdex);DX.f.tcount=d.tgexact?DX.f.types.length:0;DX.open=false;go('dex');return}
   if(d.tgmoves!=null)return tgMovesWindow(+d.tgmoves);
   // Chart
   if(d.tc){const a=num(d.tc);TG.hi=TG.hi[0]===a[0]&&TG.hi[1]===a[1]?[-1,-1]:a;tgChartHi();return}

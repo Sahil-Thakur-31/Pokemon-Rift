@@ -203,6 +203,10 @@ async function main(){
  // A bad network: a quarter of all packets get lost, and the battle still ends the same on both phones.
  if(part('loss')){wifi.loss=.25;const {a,b}=await pair(2);await playTo(a,b);same(a,b,'same final state with lost packets');wifi.loss=0;a.kill();b.kill()}
  // Players nearby, profiles, challenges and friends.
+ // Android copied the game to a new phone, id and all, and both phones are in use.
+ if(part('near')){const sa=store(),a0=launch(sa),id=a0.PEER;a0.kill();const sb=store();sb.setItem('ca6_profile',sa.getItem('ca6_profile'));const c=launch(store()),a=launch(sa),b=launch(sb);assert.equal(b.PEER,id,'copied');
+  await until('all three see each other',()=>[a,b,c].every(x=>x.NET.peers.filter(p=>!p.isMe).length===2));const ids=[sa,sb].map(s=>JSON.parse(s.getItem('ca6_profile')).id);assert.equal(ids.filter(x=>x===id).length,1,'one phone keeps the id');assert.notEqual(ids[0],ids[1]);
+  assert.equal(new Set(c.NET.peers.map(p=>p.peer)).size,3);for(const x of [a,b,c])x.kill()}
  if(part('near')){const sa=store(),sb=store();let a=launch(sa),b=launch(sb);for(const x of [a,b])x.setCfg({fmt:1,speed:.15});
   await see(a,b);
   for(const x of [a,b])assert.match(other(x===a?b:a,x).nm,/^Guest [0-9A-F]{4}$/,'a player with no name is listed as a guest');

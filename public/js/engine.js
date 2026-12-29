@@ -541,7 +541,7 @@ function resume(S,A,ev){const{p,kind}=S.wait,s=sideOf(p),sd=S.sides[s],a=A[s][sl
  return runTurn(S,ev)}
 // ---------- the end of a turn ----------
 // Each effect runs for every Pokémon, fastest first, before the next effect starts.
-function endTurn(S,ev){S.q=[];
+function endTurn(S,ev){S.q=[];ev.late=ev.length; // events from here on are the end of the turn, nobody's move (for the coach)
  if(!over(S)){S.inResidual=true;const say=(t,c='x')=>ev.push({k:'msg',s:t,c}),ord=bySpeed(S,actives(S)),start=ord.map(p=>[p,act(S,p),act(S,p).hp]);
   const each=fn=>{for(const p of ord){if(over(S))return;const m=act(S,p);if(!m||m.fainted||m.hp<=0)continue;fn(p,m,m.v);faintCheck(S,ev,null)}};
   const hurt=(p,part,t)=>{const n=chip(S,p,act(S,p).maxhp*part,ev);if(n&&t)say(t);return n};

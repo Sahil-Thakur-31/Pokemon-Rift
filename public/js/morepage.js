@@ -54,7 +54,7 @@ function tcScore(rows,best,P){let d=0;for(const r of rows){const net=r.weak-r.re
 const tcRows=M=>TG_ALL.map(t=>{const m=M.map(b=>tcDef(t,b));return {t,m,weak:m.filter(x=>x>1.001).length,res:m.filter(x=>x<.999).length,imm:m.filter(x=>x===0).length,x4:m.filter(x=>x>=3.99).length}});
 const tcBest=(U,P)=>P.pairs.map(p=>U.length?Math.max(...U.map(t=>p.m[t])):0);
 const TC_MEMO={k:null,v:null};
-function tcAnalyse(M){if(!M.length)return null;const off=tcHide(),key=JSON.stringify([M.map(b=>[b.sp,b.ab,b.it,b.mv]),off]);if(TC_MEMO.k===key)return TC_MEMO.v;
+function tcAnalyse(M){if(!M.length)return null;const off=tcHide(),key=JSON.stringify([M.map(b=>[b.sp,b.ty,b.ab,b.it,b.mv]),off]);if(TC_MEMO.k===key)return TC_MEMO.v;
  const P=tcPool(off);if(!P.total)return null;
  const rows=tcRows(M),holes=rows.filter(r=>r.weak>=2&&r.weak>r.res);
  const moves=M.map(b=>tgMoveTypes(b).types),U=[...new Set(moves.flat())],best=tcBest(U,P);
@@ -131,19 +131,20 @@ function tcV(){const M=tcMembers(),A=tcAnalyse(M),cust=TCV.src==='custom',C=tcCu
  return `<div class="tgPage tcPage" id="tcPage">${head}<div class="tgMatch">${teamCard}<div class="tgRes tgRes2">${sum}<div class="tcTabbed" data-tct="${TCV.tab}"><div class="bdTabs tcTabBar" role="tablist" aria-label="Team coverage">${[['def','Taking hits','Defence'],['atk','Dealing hits','Attack'],['thr','Threats','Threats'],['wall','Hard to hit','Walls']].map(([k,l,sh])=>`<button type="button" role="tab" data-tctab="${k}" aria-selected="${TCV.tab===k}" aria-label="${l}"><span class="tcL">${l}</span><span class="tcS">${sh}</span></button>`).join('')}</div>${def}${atk}${thr}${walls}</div>${picks}${bld}</div></div></div>`}
 
 // A small picker for a slot of the team built here: search, then tap. The list follows "Compared with".
+// A Pokémon your primary team already has joins with your own moves, item and training. out: the slot it goes into.
+function tcOwn(id,C,out){const n=C.filter((b,j)=>j!==out&&b?.sp===id).length,own=team.filter(t=>t&&t.sp===id)[n];return own?tcCopy(own):build(id)}
 function tcPick(i){const C=tcCustom(),cur=C[i],norm=v=>v.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');
  modal(`<div class="sectionHead sheetHead"><h2>${cur?'Change':'Add'} a Pokémon</h2><button type="button" id="mclose" class="iconBtn quiet" aria-label="Close">${icon('close')}</button></div>
  <input type="search" id="tcq" placeholder="Name or National Dex number" aria-label="Search Pokémon" autocomplete="off"><div class="tcPickL" id="tcPickL"></div>${cur?`<button type="button" id="tcRemove" class="danger" style="margin-top:10px">Remove ${esc(spName(cur))}</button>`:''}`,()=>{
   const draw=()=>{const q=norm($('#tcq').value),l=dex.filter(s=>spAllowed(s,tcHide())&&(!q||(/^\d+$/.test(q)?s.dex===+q:norm(s.n).includes(q)))).slice(0,40);
    $('#tcPickL').innerHTML=l.map(s=>`<button type="button" data-tcpick="${s.id}">${dxImg(s,96)}<span><b>${esc(s.n)}</b><span class="chips">${dxTypes(s).map(tchip).join('')}</span></span></button>`).join('')||'<p class="tgNone">No Pokémon match.</p>'};
   $('#tcq').oninput=draw;draw();searchFocus('#tcq');
-  $('#tcPickL').onclick=e=>{const b=e.target.closest('[data-tcpick]');if(!b)return;const nb=build(+b.dataset.tcpick);if(cur)C[i]=nb;else C.push(nb);TCV.out=null;tcSave();closeModal();render()};
+  $('#tcPickL').onclick=e=>{const b=e.target.closest('[data-tcpick]');if(!b)return;const nb=tcOwn(+b.dataset.tcpick,C,i);if(cur)C[i]=nb;else C.push(nb);TCV.out=null;tcSave();closeModal();render()};
   const rm=$('#tcRemove');if(rm)rm.onclick=()=>{C.splice(i,1);TCV.out=null;tcSave();closeModal();render()}})}
-// Keep the built team in My teams. A Pokémon your primary team already has comes with your own moves, item and training.
+// Keep the built team in My teams, exactly as it is here.
 function tcUse(){const C=tcCustom();if(C.length<6)return;
- askTeamName('Save this team',teamFreeName(),[['save','Save'],['use','Save and use','pri']]).then(r=>{if(!r)return;const used=new Set();
-  const builds=C.map(b=>{const i=team.findIndex((t,j)=>t&&t.sp===b.sp&&!used.has(j));if(i>=0){used.add(i);return team[i]}return b});
-  const x=addTeam(builds,r.name,r.key==='use');if(!x)return;if(r.key==='use'){TCV.src='mine';TCV.out=null;TCV.limit=12;window.scrollTo(0,0)}else TCV.saved=x.name;render()})}
+ askTeamName('Save this team',teamFreeName(),[['save','Save'],['use','Save and use','pri']]).then(r=>{if(!r)return;
+  const x=addTeam(C.map(tcCopy),r.name,r.key==='use');if(!x)return;if(r.key==='use'){TCV.src='mine';TCV.out=null;TCV.limit=12;window.scrollTo(0,0)}else TCV.saved=x.name;render()})}
 function bindTeamCov(){const p=$('#tcPage');if(!p)return;if(typeof fitWords==='function')fitWords(p);
  p.onclick=e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
   if(d.tctab){TCV.tab=d.tctab;const w=p.querySelector('.tcTabbed');w.dataset.tct=d.tctab;w.querySelectorAll('[data-tctab]').forEach(x=>x.setAttribute('aria-selected',x===t));return}
@@ -155,7 +156,7 @@ function bindTeamCov(){const p=$('#tcPage');if(!p)return;if(typeof fitWords==='f
   if(d.tcuse)return tcUse();
   if(d.tcwhich)return groupsModal('Compared with',tcHide,off=>{TCV.hide=off;TC_MEMO.k=null;render()});
   if(d.tcmore){TCV.limit+=24;render();return}
-  if(d.tctry!=null){const base=tcMembers().map(b=>TCV.src==='mine'?tcCopy(b):b),o=+d.tcout,nb=build(+d.tctry);if(o>=0)base[o]=nb;else base.push(nb);TCV.custom=base.slice(0,6);TCV.src='custom';TCV.out=null;tcSave();render();window.scrollTo(0,0);return}
+  if(d.tctry!=null){const base=tcMembers().map(b=>TCV.src==='mine'?tcCopy(b):b),o=+d.tcout,nb=tcOwn(+d.tctry,base,o);if(o>=0)base[o]=nb;else base.push(nb);TCV.custom=base.slice(0,6);TCV.src='custom';TCV.out=null;tcSave();render();window.scrollTo(0,0);return}
   if(d.tcmon!=null)dxOpenFrom(+d.tcmon,'Team coverage')}}
 // The game modes, as tiles (More page and Home): each opens its page.
 function modeTiles(){const run=typeof runGet==='function'?runGet():{},dy=typeof dailyMine==='function'?dailyMine():null,cups=typeof cupsNearby==='function'&&NET.status!=='off'?cupsNearby().filter(c=>c.st==='open').length:0;

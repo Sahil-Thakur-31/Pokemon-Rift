@@ -44,13 +44,15 @@ function runStart2(r,sv,live){const state=sv?.state,st=RUN_STAGES[r.stage],foe=r
    start:()=>{if(rv&&!state)setTimeout(()=>say(rvPick(rv.hi)),900)},
    faint:mineKO=>{if(!rv||!B||B.S.phase==='over'||said===B.S.turn||Math.random()<.5)return;said=B.S.turn;setTimeout(()=>say(rvPick(mineKO?rv.ko:rv.lost)),500)},
    end:S=>{if(rv&&typeof rvRecord==='function')rvRecord(rv.id,S);runAfter(S,bid)},again:()=>openMode('run'),
-   endHTML:S=>{const x=runGet();return `<p class="runEnd">${icon('spiral')}${x.phase==='reward'?`Stage ${x.stage+1} cleared! Pick your reward.`:x.phase==='won'?'The Rift is cleared! You beat all seven stages.':x.phase==='over'?`Your run ends at stage ${x.stage+1}.`:''}${x.lost?.length?` <span class="mute">Lost for good: ${x.lost.map(esc).join(', ')}</span>`:''}</p>`}}})}
+   endHTML:S=>{const x=runGet();return `<p class="runEnd">${icon('spiral')}${x.phase==='reward'?`Stage ${x.stage+1} cleared! Pick your reward.`:x.phase==='won'?'The Rift is cleared! You beat all seven stages.':x.phase==='over'?x.spent?`Stage ${x.stage+1} cleared, but nobody is left to go on.`:`Your run ends at stage ${x.stage+1}.`:''}${x.lost?.length?` <span class="mute">Lost for good: ${x.lost.map(esc).join(', ')}</span>`:''}</p>`}}})}
 function runAfter(S,bid){const r=runGet();if(r.phase!=='ready'||!bid||r.live?.bid!==bid)return;r.live=null;const side=S.sides[0].team;
  // Fainted Pokémon leave the run for good. Those that sat out (bigger team than the foe's) stay.
  const keep=[],lost=[];r.team.forEach((b,i)=>{const m=side[i];if(m&&m.fainted&&!m.ffd)lost.push(m.name);else if(m&&m.ffd)lost.push(m.name);else keep.push(b)});
  r.team=keep;r.lost=lost;r.fallen=[...(r.fallen||[]),...lost];
- if(S.winner===0&&keep.length){if(r.stage>=RUN_STAGES.length-1){r.phase='won';r.wins=(r.wins||0)+1;r.best=Math.max(r.best||0,RUN_STAGES.length);r.runs=(r.runs||0)+1}else{r.phase='reward';r.beaten=r.foe.team;r.best=Math.max(r.best||0,r.stage+1)}}
- else{r.phase='over';r.best=Math.max(r.best||0,r.stage);r.runs=(r.runs||0)+1}
+ // A stage won while the last of your team went down still counts. Before the last stage the run ends there, with nobody left.
+ const win=S.winner===0,last=r.stage>=RUN_STAGES.length-1;r.spent=win&&!keep.length&&!last;
+ if(win&&(keep.length||last)){if(r.stage>=RUN_STAGES.length-1){r.phase='won';r.wins=(r.wins||0)+1;r.best=Math.max(r.best||0,RUN_STAGES.length);r.runs=(r.runs||0)+1}else{r.phase='reward';r.beaten=r.foe.team;r.best=Math.max(r.best||0,r.stage+1)}}
+ else{r.phase='over';r.best=Math.max(r.best||0,r.stage+(win?1:0));r.runs=(r.runs||0)+1}
  runSet(r)}
 // Rewards: recruit one of the beaten Pokémon, or take its held item for one of yours.
 function runRecruit(i){const r=runGet(),b=r.beaten?.[i];if(!b)return;const done=t=>{r.team=t;runNext(r)};
@@ -85,8 +87,8 @@ function runV(){const r=runGet(),head=`<div class="tgHead"><div>${modeBack()}<h2
   <div class="runGrid">${r.beaten.map((b,i)=>{const it=b.it&&b.it!=='none';return runMon(b,`<div class="runActs"><button type="button" class="pri iconBtn" data-recruit="${i}" aria-label="Recruit ${esc(sanitizeBuild(b).nick)}" title="Recruit">${icon('userPlus')}</button>${it?`<button type="button" class="iconBtn" data-take="${i}" aria-label="Take ${esc(IT[b.it]?.[0]||'')}" title="Take ${esc(IT[b.it]?.[0]||'')}">${itemIcon(b.it)}</button>`:''}</div>`)}).join('')}</div>
   <button type="button" class="quiet runSkip" id="runSkip">Skip reward ${icon('arrow')}</button>
   <h3 class="runSub">Your team <span class="mute">${r.team.length}/6</span></h3><div class="runGrid">${r.team.map(b=>runMon(b)).join('')}</div>`;
- else{const won=r.phase==='won';body=`<div class="runHero ${won?'won':'lost'}"><span class="runSpin">${icon(won?'trophy':'spiral')}</span><h3>${won?'The Rift is cleared!':`Run over at stage ${r.stage+1}`}</h3>
-  <p class="mute">${won?'All seven stages beaten.':`You cleared ${r.stage} stage${r.stage===1?'':'s'}.`} Best: ${r.best||0}/7.</p>
+ else{const won=r.phase==='won',done=r.stage+(r.spent?1:0);body=`<div class="runHero ${won?'won':'lost'}"><span class="runSpin">${icon(won?'trophy':'spiral')}</span><h3>${won?'The Rift is cleared!':r.spent?`Stage ${done} cleared, but nobody is left`:`Run over at stage ${r.stage+1}`}</h3>
+  <p class="mute">${won?'All seven stages beaten.':`You cleared ${done} stage${done===1?'':'s'}.`} Best: ${r.best||0}/7.</p>
   ${r.fallen?.length?`<p class="runFallen">${icon('warn')}Fallen: ${r.fallen.map(esc).join(', ')}</p>`:''}
   <button type="button" class="pri runGo" id="runStart">${icon('play')}New run</button></div>`}
  return `<div class="morePage runPage">${head}${body}</div>`}

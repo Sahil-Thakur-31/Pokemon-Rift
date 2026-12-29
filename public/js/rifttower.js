@@ -106,14 +106,18 @@ function towerFight(r,sv,live){const state=sv?.state,st=towerScale(r.floor),foe=
    get againLabel(){const x=towerGet().phase;return x==='boon'?'Choose a boon':x==='over'?'New climb':'Next floor';},
    start:keep,step:keep,
    end:S=>towerAfter(S,bid),again:()=>openMode('tower'),
-   endHTML:S=>{const x=towerGet();return `<p class="runEnd">${icon('tower')}${x.phase==='over'?`Your climb ends on floor ${x.reached}.`:x.phase==='boon'?`Floor ${x.floor} cleared! Claim a boon.`:`Floor ${x.floor} cleared — on to floor ${x.floor+1}.`}${x.justLost?.length?` <span class="mute">Fainted: ${x.justLost.map(esc).join(', ')}</span>`:''}</p>`;}}});}
+   endHTML:S=>{const x=towerGet();return `<p class="runEnd">${icon('tower')}${x.phase==='over'?x.spent?`Floor ${x.floor} cleared, but nobody is left to climb on.`:`Your climb ends on floor ${x.reached}.`:x.phase==='boon'?`Floor ${x.floor} cleared! Claim a boon.`:`Floor ${x.floor} cleared — on to floor ${x.floor+1}.`}${x.justLost?.length?` <span class="mute">Fainted: ${x.justLost.map(esc).join(', ')}</span>`:''}</p>`;}}});}
 function towerAfter(S,bid){const r=towerGet();if(r.phase!=='ready'||!bid||r.live?.bid!==bid)return;r.live=null;
  const st=towerScale(r.floor),side=S.sides[0].team,keep=[],carry=[],fell=[],justLost=[];
  r.team.forEach((b,i)=>{const m=side[i];if(m&&(m.fainted||m.ffd)){fell.push(b);justLost.push(sanitizeBuild(b).nick);}
   else if(m){keep.push(b);carry.push(towerCond(b,m));}
   else{keep.push(b);carry.push(r.carry?.[i]||towerFull(b));}});
  r.team=keep;r.carry=carry;r.fallen=[...(r.fallen||[]),...fell];r.justLost=justLost;
- if(S.winner===0&&keep.length){r.beaten=(r.beaten||0)+1;if(st.boss)r.guardians=(r.guardians||0)+1;
+ // A floor won while the last climber went down still counts, but nobody is left to climb on.
+ const win=S.winner===0;r.spent=win&&!keep.length;
+ if(win){r.beaten=(r.beaten||0)+1;if(st.boss)r.guardians=(r.guardians||0)+1}
+ if(r.spent){r.anyFaint=true;towerMark(r,r.floor+1)}
+ if(win&&keep.length){
   if(fell.length)r.anyFaint=true;else r.flawless=(r.flawless||0)+1;
   if(r.perk==='pact'&&fell.length)for(let i=0;i<carry.length;i++)carry[i]={...carry[i],hp:Math.min(carry[i].maxhp,(carry[i].hp|0)+Math.floor(carry[i].maxhp*.1))};
   if(r.perk==='momentum'&&carry.length)carry[0]={...carry[0],hp:Math.min(carry[0].maxhp,(carry[0].hp|0)+Math.floor(carry[0].maxhp*.12))};
@@ -122,7 +126,7 @@ function towerAfter(S,bid){const r=towerGet();if(r.phase!=='ready'||!bid||r.live
   const cad=r.perk==='medic'?1:2;
   if(st.boss||st.specialist||st.elite||r.floor%cad===0){r.phase='boon';r.boonN=st.boss?2:1;r.boon=towerBoons(r);}
   else{r.floor++;r.foe=towerFoe(r);r.phase='ready';}}
- else{r.phase='over';r.climbDiff=r.diffMode||'normal';r.reached=Math.max(r.reached||0,r.floor);r.runs=(r.runs||0)+1;r.log=[...(r.log||[]),r.floor].slice(-8);}
+ else{const f=r.floor+(r.spent?1:0);r.phase='over';r.climbDiff=r.diffMode||'normal';r.reached=Math.max(r.reached||0,f);r.runs=(r.runs||0)+1;r.log=[...(r.log||[]),f].slice(-8);}
  towerSet(r);}
 // The boons offered at a rest stop. Field potion always; Guardians always offer Full recovery; the revive slot
 // brings a fallen Pokémon back when there's room; the rest fill from a varied pool.
@@ -217,7 +221,7 @@ function towerV(){const r=towerGet();
    <div class="runGrid">${r.team.map((b,i)=>towerMon(b,r.carry?.[i],i,false)).join('')}</div>`;}
  else{const reached=r.reached||r.floor||1,best=r.best||0,cleared=Math.max(0,reached-1),newBest=reached>(r.prevBest||0),
    dm=r.climbDiff||r.diffMode||'normal',flawlessRun=cleared>0&&!r.anyFaint;
-  body=`<div class="runHero lost"><span class="runSpin">${icon('tower')}</span><h3>Climb over on floor ${reached}</h3>
+  body=`<div class="runHero lost"><span class="runSpin">${icon('tower')}</span><h3>${r.spent?`Floor ${cleared} cleared, but nobody is left`:`Climb over on floor ${reached}`}</h3>
    <p class="twRank">${icon('trophy')}${esc(towerRank(best))}<span class="twDim">· ${TOWER_DIFFS[dm]} · best ${best}</span>${newBest?`<span class="twNew">New best!</span>`:''}${flawlessRun?`<span class="twNew">Flawless!</span>`:''}</p>
    <div class="runStats twSum"><span><small>Floors cleared</small><b>${cleared}</b></span><span><small>Foes beaten</small><b>${r.beaten||0}</b></span><span><small>Flawless floors</small><b>${r.flawless||0}</b></span><span><small>Guardians</small><b>${r.guardians||0}</b></span></div>
    ${towerRecent(r)}${towerDiffPick(r)}
