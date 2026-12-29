@@ -1,9 +1,9 @@
 apply plugin: 'com.android.application'
 
-// Release signing: reads android/keystore/pokemonrift-release.jks and its password file, both outside git.
+// Release signing: reads android/keystore/app-signing-key.jks and its password file, both outside git.
 // Keep that keystore and password safe — losing them means a future release build can never update an app installed from this one.
-def releaseKeystoreFile = file('../keystore/pokemonrift-release.jks')
-def releaseKeystorePw = file('../keystore/RELEASE_KEYSTORE_PASSWORD.txt')
+def releaseKeystoreFile = file('../keystore/app-signing-key.jks')
+def releaseKeystorePw = file('../keystore/app-signing-key-password.txt')
 
 android {
     namespace "com.pokemonrift.game"
@@ -27,7 +27,7 @@ android {
                 def pw = releaseKeystorePw.text.trim()
                 storeFile releaseKeystoreFile
                 storePassword pw
-                keyAlias 'pokemonrift'
+                keyAlias 'appkey'
                 keyPassword pw
             }
         }
