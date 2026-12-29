@@ -201,7 +201,7 @@ function dxDetail(s,l=dxList()){if(!s)return '';const X=DEX_EXTRA_OK()?DEX_EXTRA
  <section class="dxHero" style="--t1:${TC[ty[0]]};--t2:${TC[ty[1]??ty[0]]}"><span class="dxWater" aria-hidden="true">${String(s.dex).padStart(4,'0')}</span>
   <div class="dxArt">${sprite({sp:s.id,shiny:sh},false)}</div>
   <div class="dxTitle"><span class="dxKick">${dxNo(s)} · Gen ${s.gen} · ${DX_REGION[s.gen]}</span><h1>${esc(dxBase(s))}</h1>${f?`<span class="dxFormName">${esc(f)}</span>`:''}${g?`<b class="dxGenus">${esc(g)}</b>`:''}<span class="chips">${ty.map(tchip).join('')}</span>
-   <div class="dxActions"><button type="button" class="pri dxAddBtn" id="dxAdd">${icon('plus')}Add to team</button>${can?`<button type="button" class="dxShiny${sh?' on':''}" id="dxShiny" aria-pressed="${sh}" title="Show the shiny colours">✦ Shiny</button>`:''}</div></div>
+   <div class="dxActions"><button type="button" class="pri dxAddBtn" id="dxAdd">${icon('plus')}Add to team</button>${can?`<button type="button" class="dxShiny${sh?' on':''}" id="dxShiny" aria-pressed="${sh}" title="Show the shiny colours">✦ Shiny</button>`:''}<button type="button" class="dxShiny dxCalc" id="dxCalc">${icon('calc')}Calculate</button></div></div>
   ${forms.length>1?`<div class="dxForms"><span>${forms.length} forms</span><div>${forms.map(x=>`<button type="button" class="${x.id===s.id?'on':''}" data-dx="${x.id}" title="${esc(x.n)}">${dxImg(x,48)}<b>${esc(dxForm(x)||'Base')}</b></button>`).join('')}</div></div>`:''}
  </section>
  <div class="dxCols">
@@ -304,7 +304,7 @@ function dxBindDetail(){const main=$('#dxMain');if(!main)return;
   if(t.dataset.dx!=null)dxPick(+t.dataset.dx);
   else if(t.hasAttribute('data-dxback')){if(DX.ret)dxReturn();else if(history.state?.dx)history.back();else dxClose()}
   else if(t.id==='dxShiny'){DX.shiny=!DX.shiny;dxPick(DX.sel,false)}
-  else if(t.id==='dxAdd')dxAddTeam(DX.sel);
+  else if(t.id==='dxAdd')dxAddTeam(DX.sel);else if(t.id==='dxCalc')openCalc(build(DX.sel),1);
   else if(t.dataset.dxot){DX.otab=t.dataset.dxot;$('#dxOver').dataset.tab=DX.otab;main.querySelectorAll('[data-dxot]').forEach(b=>b.setAttribute('aria-selected',b===t))}
   else if(t.hasAttribute('data-dxallmoves'))dxMovesWindow(DX.sel)}}
 function bindDex(){const q=$('#dxq');if(!q)return;

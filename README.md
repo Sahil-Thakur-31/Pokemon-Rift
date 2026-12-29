@@ -23,6 +23,8 @@ be added to `index.html` and to the list in `sw.js`.
 - **Replays and coach**: watch any saved battle again, take over from any turn, and see what you could have done better.
 - **Badges** for goals in every mode; many unlock a trainer title.
 - **Pokédex, type dictionary and team coverage**.
+- **Damage calculator, speed list and battle guide** (More): the calculator uses the battle engine itself. Teams go in and out as
+  Pokémon Showdown text (Team → Share, and My teams → Add from code).
 
 It uses its own rules engine, written to follow the Generation 9 rules, with 78 held items. Some rare interactions can still
 differ from the console games.
@@ -70,6 +72,7 @@ This runs everything side by side in about half a minute. Add names to run only 
 | `ai` | The computer trainer's choices, its items, the "Official stats" rule |
 | `modes`, `tower` | Rift Run, Daily Rift, Draft, Rift Cup, replays, Rift Tower |
 | `online` | Battles between two players: lost packets, rejoining, claiming a win |
+| `tools` | The damage calculator against real turns, the speed list, Showdown text, the battle guide |
 | `settings` | Badges, titles, backup and restore, first-time guide |
 | `server` | The local server |
 

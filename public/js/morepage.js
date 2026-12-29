@@ -2,9 +2,9 @@
 // The More button opens tiles; each tile is a tool with its own page (MORE.page). Back from a tool returns to the tiles.
 const MORE={page:null};
 // Game modes with their own page under More: [view, bind] function names (each in its own file).
-const MORE_MODES={rivals:['rivalsV','bindRivals'],run:['runV','bindRun'],tower:['towerV','bindTower'],daily:['dailyV','bindDaily'],draft:['draftV','bindDraft'],cup:['cupV','bindCup'],quiz:['riftQuizV','bindRiftQuiz'],badges:['badgesV','bindBadges'],settings:['settingsV','bindSettings']};
+const MORE_MODES={rivals:['rivalsV','bindRivals'],run:['runV','bindRun'],tower:['towerV','bindTower'],daily:['dailyV','bindDaily'],draft:['draftV','bindDraft'],cup:['cupV','bindCup'],quiz:['riftQuizV','bindRiftQuiz'],badges:['badgesV','bindBadges'],settings:['settingsV','bindSettings'],calc:['calcV','bindCalc'],speed:['speedV','bindSpeed'],book:['bookV','bindBook']};
 // Pages that belong to the More tiles: Back returns to the tiles when they were opened from there.
-const MORE_TOOLS=new Set(['badges','settings']);
+const MORE_TOOLS=new Set(['badges','settings','calc','speed','book']);
 const modeFn=(p,k)=>{const f=MORE_MODES[p]&&globalThis[MORE_MODES[p][k]];return typeof f==='function'?f:null};
 function moreV(){const f=modeFn(MORE.page,0);return f?f():MORE.page==='types'?typesV():MORE.page==='team'?tcV():hubV()}
 function bindMore(){document.querySelectorAll('#app [data-more]').forEach(b=>b.onclick=()=>moreOpen(b.dataset.more||null));bindModeTiles();
@@ -26,6 +26,7 @@ function hubV(){const A=tcAnalyse(tcMembers('mine')),got=Object.keys(bdgGet().go
  <div class="hubGrid">
   <button type="button" class="hubTile" data-more="types"><span class="hubArt hubTypes" aria-hidden="true">${art}</span><span class="hubTxt"><b>Type dictionary</b><small>Matchups, chart, type pairs and coverage</small></span>${icon('arrow')}</button>
   <button type="button" class="hubTile" data-more="team"><span class="hubArt hubTeam" aria-hidden="true">${team.slice(0,6).map(b=>sprite(b,false)).join('')}</span><span class="hubTxt"><b>Team coverage</b><small>${A?`${A.sePct}% coverage · ${A.holes.length?A.holes.length+' weak spot'+(A.holes.length===1?'':'s'):'no weak spots'}`:'Weak spots, threats and picks'}</small></span>${icon('arrow')}</button>
+  ${[['calc','calc','Damage calculator','What a move does, and how many hits a knockout takes'],['speed','speed','Speed list','Who your Pokémon outrun, and what it takes'],['book','book','Battle guide','Conditions, weather, stats and more, explained']].map(([k,ic,n,s])=>`<button type="button" class="hubTile hubSmall" data-more="${k}"><span class="bdgIco on" aria-hidden="true">${icon(ic)}</span><span class="hubTxt"><b>${n}</b><small>${s}</small></span>${icon('arrow')}</button>`).join('')}
   <button type="button" class="hubTile hubSmall" data-more="badges"><span class="bdgIco on" aria-hidden="true">${icon('trophy')}</span><span class="hubTxt"><b>Badges</b><small>${got} of ${BADGES.length} earned · unlock trainer titles</small></span>${icon('arrow')}</button>
   <button type="button" class="hubTile hubSmall" data-more="settings"><span class="bdgIco on" aria-hidden="true">${icon('gear')}</span><span class="hubTxt"><b>Settings</b><small>Sound, music, text size, backup and help</small></span>${icon('arrow')}</button>
  </div></div>`}

@@ -81,16 +81,17 @@ function shareTeam(builds,name){const code=teamCode(builds,name);
  modal(`<h3 class="teamsH">Share ${esc(name||'team')}</h3><div class="qrBox">${qrSVG(code,'QR code for '+(name||'this team'))}</div>
  <div class="teamRowMons">${builds.map(b=>sprite(b,false)).join('')}</div><p class="qrHint">Scan it with Add from code on another phone, or send the code.</p>
  <div class="qrCode" id="qrCodeTxt">${esc(code)}</div>
+ <button type="button" class="psCopy" id="psCopy">${icon('copy')}<span>Copy as Showdown text</span></button>
  <div class="teamListTools"><button type="button" class="pri" id="qrCopy">${icon('copy')}<span>Copy code</span></button>${navigator.share?`<button type="button" id="qrSend">${icon('arrow')}<span>Send</span></button>`:''}<button type="button" id="mclose">Done</button></div>`,()=>{
-  $('#qrCopy').onclick=e=>qrCopy(code,e.currentTarget);const s=$('#qrSend');if(s)s.onclick=()=>navigator.share({title:'Pokémon Rift team',text:code}).catch(()=>{})})}
+  $('#qrCopy').onclick=e=>qrCopy(code,e.currentTarget);$('#psCopy').onclick=e=>qrCopy(pasteText(builds),e.currentTarget);const s=$('#qrSend');if(s)s.onclick=()=>navigator.share({title:'Pokémon Rift team',text:code}).catch(()=>{})})}
 const qrCanScan=()=>'BarcodeDetector' in window&&!!navigator.mediaDevices?.getUserMedia&&isSecureContext;
 // Add a team from a code: scan it with the camera (where the phone can read QR codes) or paste it.
 function importTeam(){qrStop();
  modal(`<h3 class="teamsH">Add a team</h3>${qrCanScan()?`<div class="qrCam" id="qrCam"><button type="button" class="pri" id="qrScan">${icon('qr')}<span>Scan QR code</span></button></div>`:''}
- <label class="qrPasteL" for="qrPaste">${qrCanScan()?'Or paste a team code':'Paste a team code'}</label><textarea id="qrPaste" class="qrPaste" rows="3" placeholder="PR1…" spellcheck="false" autocomplete="off"></textarea><p class="qrErr" id="qrErr" hidden></p>
+ <label class="qrPasteL" for="qrPaste">${qrCanScan()?'Or paste a team code or Showdown text':'Paste a team code or Showdown text'}</label><textarea id="qrPaste" class="qrPaste" rows="5" placeholder="PR1… or&#10;Garchomp @ Choice Scarf&#10;Ability: Rough Skin&#10;- Earthquake" spellcheck="false" autocomplete="off"></textarea><p class="qrErr" id="qrErr" hidden></p>
  <div class="teamListTools"><button type="button" class="pri" id="qrRead">${icon('plus')}<span>Add team</span></button><button type="button" id="qrCancel">Cancel</button></div>`,()=>{
   $('#qrCancel').onclick=()=>{qrStop();closeAllModals();teamsModal()};const err=t=>{const e=$('#qrErr');e.textContent=t;e.hidden=!t};
-  $('#qrRead').onclick=()=>{const r=readTeamCode($('#qrPaste').value);if(!r)return err('That doesn’t look like a team code. Check it was copied in full.');if(r.newer)return err('This team has Pokémon your game doesn’t have yet. Update the game, then try again.');qrStop();importPreview(r)};
+  $('#qrRead').onclick=()=>{const v=$('#qrPaste').value,r=readTeamCode(v)||readPaste(v);if(!r)return err(/^\s*https?:/i.test(v)?'That is a link. Open it, copy the team’s text and paste that.':'That doesn’t look like a team. Check it was copied in full.');if(r.none)return err(r.notes.slice(0,3).join('. ')+'.');if(r.newer)return err('This team has Pokémon your game doesn’t have yet. Update the game, then try again.');qrStop();importPreview(r)};
   $('#qrPaste').oninput=()=>err('');
   const sc=$('#qrScan');if(sc)sc.onclick=()=>qrScan(err)})}
 async function qrScan(err){const box=$('#qrCam');if(!box||QRS.stream||QRS.busy)return;QRS.busy=true;const run=++QRS.run,sc=$('#qrScan');if(sc)sc.disabled=true;let det;
@@ -105,6 +106,6 @@ async function qrScan(err){const box=$('#qrCam');if(!box||QRS.stream||QRS.busy)r
   try{const codes=await det.detect(vid);for(const c of codes){const r=readTeamCode(c.rawValue);if(r?.newer){err('This team has Pokémon your game doesn’t have yet. Update the game, then try again.');continue}if(r){qrStop();feelBuzz?.(40);importPreview(r);return}if(c.rawValue)err('That QR code isn’t a Pokémon Rift team.')}}catch{}busy=false},250)}
 function importPreview(r){let name=teamNameClean(r.name)||'Shared';if(TEAMS.list.some(x=>x.name.toLowerCase()===name.toLowerCase()))name=teamFreeName(name.slice(0,14));
  modal(`<h3 class="teamsH">Add ${esc(name)}?</h3><div class="teamRowMons big">${r.team.map(b=>sprite(b,false)).join('')}</div>
- ${r.filled>0?`<p class="qrHint">The code had ${6-r.filled} Pokémon; ${r.filled} from the starter team fill the rest.</p>`:''}<ul class="qrMons">${r.team.map(b=>`<li><b>${esc(b.nick)}</b><span>${b.mv.map(i=>esc(MV[i].n)).join(' · ')}</span></li>`).join('')}</ul>
+ ${r.filled>0?`<p class="qrHint">It had ${6-r.filled} Pokémon; ${r.filled} from the starter team fill the rest.</p>`:''}<ul class="qrMons">${r.team.map(b=>`<li><b>${esc(b.nick)}</b><span>${b.mv.map(i=>esc(MV[i].n)).join(' · ')}</span></li>`).join('')}</ul>${r.notes?.length?`<div class="psNotes"><b>Changed or left out</b><ul>${r.notes.slice(0,12).map(n=>`<li>${esc(n)}</li>`).join('')}${r.notes.length>12?`<li>and ${r.notes.length-12} more</li>`:''}</ul></div>`:''}
  <div class="teamListTools"><button type="button" class="pri" data-imp="use">${icon('flag')}<span>Add and use</span></button><button type="button" data-imp="keep">${icon('plus')}<span>Add</span></button><button type="button" id="qrCancel">Cancel</button></div>`,()=>{$('#qrCancel').onclick=()=>{closeAllModals();teamsModal()};
   $('#modalc').querySelectorAll('[data-imp]').forEach(b=>b.onclick=()=>{if(b.dataset.imp==='use'&&teamBusy())return;const x=addTeam(r.team,name,b.dataset.imp==='use');if(!x)return;closeAllModals();render();teamsModal()})})}

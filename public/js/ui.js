@@ -20,7 +20,8 @@ let team=DEF_TEAM();
 let view='home',sel=0,B=null;
 // Team and rule changes are saved on this device, and players nearby see the new name and lead Pokémon.
 let presenceTimer=0;const save=()=>{saveLocal();clearTimeout(presenceTimer);presenceTimer=setTimeout(lobbyPresence,800)};
-document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+// The More button always opens the tiles, not the tool that was open last.
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.go==='more'&&view!=='more')MORE.page=null;go(b.dataset.go)});
 // ---------- Back: one step at a time ----------
 // Each move to another screen remembers where it came from (and which More tool was open), so Back retraces the steps.
 const NAV=[];
@@ -165,7 +166,7 @@ const iconPaths={
  quiz:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M9.3 9.2a2.7 2.7 0 1 1 3.9 2.6c-.9.5-1.2 1-1.2 1.9M12 16.5h.01',
  tower:'M6 21V9l6-4 6 4v12M6 21h12M10 12v2.5M14 12v2.5M10.5 21v-3.5h3V21',
  star:'M12 3.5l2.6 5.3 5.9.86-4.25 4.14 1 5.87L12 17.9l-5.25 2.77 1-5.87L3.5 9.66l5.9-.86z',
- up:'M5 14l7-7 7 7',
+ up:'M5 14l7-7 7 7',calc:'M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01',speed:'M4 18a9 9 0 1 1 16 0M12 14l4-5M12 14h.01',book:'M12 6.5C10 5 7 4.500 4 5v13c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500V5c-3-.5-6 0-8 1.500ZM12 6.5v13',
 };
 function icon(name){return `<svg class="ico" width="19" height="19" viewBox="0 0 24 24" fill="${name==='play'?'currentColor':'none'}" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${iconPaths[name]}"/></svg>`}
 function sunset(){
@@ -410,13 +411,14 @@ function teamV(){
   <div class="bTile" id="abilityText"><span class="bIco">${icon('sparkle')}</span><span><small>Ability</small><b>${esc(AB[b.ab][0])}</b><em>${esc(AB[b.ab][1])}</em></span></div>
   <div class="bTile itemNote" data-info="i:${b.it}"><span class="bIco">${itemIcon(b.it)||icon('shield')}</span><span><small>Held item</small><b>${esc(itemName(b))}</b><em>${esc(IT[b.it][1])}</em></span></div>
  </div></section>
- <section class="card bCard" data-tsec="moves"><div class="bHead"><h3>Moves</h3><small>${sp.learn.length} it can learn</small><button id="coverage" class="quiet">${icon('shield')}Type coverage</button></div>
+ <section class="card bCard" data-tsec="moves"><div class="bHead"><h3>Moves</h3><small class="mvCan">${sp.learn.length} it can learn</small><button id="coverage" class="quiet">${icon('shield')}Type coverage</button><button id="tCalc" class="quiet">${icon('calc')}Damage</button></div>
  <div class="moveEdit">${b.mv.map((id,i)=>{const m=MV[id];return `<button class="mvb" style="--type:${TC[m.t]}" data-mv="${i}" data-info="m:${id}" aria-label="Change ${esc(m.n)}"><span class="attackTitle"><b>${esc(m.n)}</b>${icon('edit')}</span>
  <span class="attackMeta">${tchip(m.t)}${catIcon(m.c)}<small class="pp">${m.pp} PP</small></span><small class="attackNums"><span>Power ${m.p||'—'}</span><span>Acc. ${m.a?m.a+'%':'—'}</span></small>${moveHint(m)?`<small class="reach">${esc(moveHint(m))}</small>`:''}</button>`}).join('')}</div>
  </section></div>
  <section class="card bCard" data-tsec="stats"><div class="bHead"><h3>Stats</h3><small>Lv. ${cfg.lvl}</small><button id="restoreBuild" class="quiet" title="Restores this Pokémon’s preset, including its moves and training">${icon('undo')}Reset build</button></div>
  <div class="form"><label>Nature<select data-f="nature">${opt(nature,natureName(b))}</select></label>
  <div class="fieldBox evBox"><span>EVs used</span><b id="evUsed" role="status">${b.ev.reduce((a,c)=>a+c,0)} / 510</b><i class="evBar"><i id="evBar" style="width:${b.ev.reduce((a,c)=>a+c,0)/5.1}%"></i></i><button id="clearEV">Clear</button></div></div>
+ <div class="evQuick"><span>Quick training</span><button type="button" class="quiet" id="tSpeed">${icon('speed')}Speed list</button><div>${TRAIN_SETS.map(([k,n])=>`<button type="button" data-train="${k}" class="${trainIs(b,k)?'on':''}" aria-pressed="${trainIs(b,k)}">${n}</button>`).join('')}</div></div>
  <div class="stHead" aria-hidden="true"><span></span><span>Base</span><span>EV</span><span>IV</span><span>Total</span></div>
  ${SN.map((n,i)=>{const up=b.nat[0]!==b.nat[1]&&b.nat[0]===i,down=b.nat[0]!==b.nat[1]&&b.nat[1]===i;return `<div class="stRow${up?' up':down?' down':''}"><b class="stName">${n}${up?'<i title="Raised by nature">▲</i>':down?'<i title="Lowered by nature">▼</i>':''}</b>${['bs','ev','iv'].map((k,j)=>`<input type="number" inputmode="numeric" aria-label="${n} ${['base','EV','IV'][j]}" min="${j===0?1:0}" max="${[255,252,31][j]}" data-${k}="${i}" value="${b[k][i]}">`).join('')}<b class="stTotal" data-total="${i}">${st[i]}</b><span class="statTrack"><i style="width:${Math.min(100,st[i]/(cfg.lvl*5+40)*100)}%" data-meter="${i}"></i></span></div>`}).join('')}
  <div class="form"><label>Primary type<select data-f="ty0">${opt(TY.map((t,i)=>[i,t]),b.ty[0])}</select></label>
@@ -431,6 +433,8 @@ function bindTeam(){
  document.querySelectorAll('[data-mv]').forEach(e=>e.onclick=()=>pickMove(+e.dataset.mv));
  $('#swap').onchange=e=>{rememberTeam();const i=+e.target.value;[team[sel],team[i]]=[team[i],team[sel]];sel=i;commitTeam()};
  $('#browseDex').onclick=showDex;if($('#tShiny'))$('#tShiny').onclick=()=>{rememberTeam();b.shiny=!b.shiny;commitTeam()};$('#coverage').onclick=()=>{if(typeof TCV!=='undefined'){TCV.src='mine';TCV.out=null}openMode('team')};
+ $('#tCalc').onclick=()=>openCalc(b,0,sel);$('#tSpeed').onclick=()=>{SPD.i=sel;SPD.aim=null;openMode('speed')};
+ document.querySelectorAll('[data-train]').forEach(e=>e.onclick=()=>{rememberTeam();const t=trainFor(e.dataset.train,b);b.ev=[...t.ev];b.nat=[...t.nat];commitTeam()});
  bindTeamBar();$('#tUndo').onclick=()=>{const h=teamHist.pop();if(!h)return;team=h.team;sel=h.sel;commitTeam()};
  $('#tReset').onclick=()=>{rememberTeam();team=DEF_TEAM();commitTeam()};
  $('#tRand').onclick=()=>{rememberTeam();team=randomParty([]);commitTeam()};

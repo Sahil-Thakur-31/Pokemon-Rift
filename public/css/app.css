@@ -2852,3 +2852,52 @@ body:not([data-view=account]) footer{display:none}
 [data-text=big] .rAdvT,[data-text=big] .rAdvT small{min-width:0;white-space:normal}
 /* Large text: long player names use a second line in the list of players. */
 [data-text=big] .pInfo>b{white-space:normal;flex-wrap:wrap;overflow-wrap:anywhere}
+
+/* ---------- Damage calculator, speed list, battle guide ---------- */
+.dcTop{display:grid;gap:12px;padding:14px}
+.dcVs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center}
+.dcSide{display:grid;justify-items:center;align-content:start;gap:3px;height:100%;padding:10px 8px;border-radius:16px;text-align:center;background:linear-gradient(170deg,color-mix(in srgb,var(--type) 26%,#121a30),#121a30 65%);border:1px solid color-mix(in srgb,var(--type) 45%,transparent);min-width:0}
+.dcSide .pokeart{width:min(96px,70%);height:auto;aspect-ratio:1}
+.dcSide>b{max-width:100%;overflow:hidden;white-space:nowrap;font-size:calc(17px*var(--fs))}
+.dcSide .chips{justify-content:center}.dcSide small{color:#c3cce2;font-size:calc(12.5px*var(--fs));font-weight:500;line-height:1.3}
+.dcKit{display:inline-flex;align-items:center;gap:4px}.dcKit img{width:18px;height:18px}
+.dcTags{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-top:2px}.dcTags i{padding:1px 7px;border-radius:99px;background:#ffbc5426;color:#ffd592;font-style:normal;font-size:calc(11.5px*var(--fs));font-weight:700}
+.dcChange{display:inline-flex;align-items:center;gap:5px;margin-top:auto;padding-top:6px;color:var(--gold);font-size:calc(12.5px*var(--fs));font-weight:700}.dcChange .ico{width:14px;height:14px}
+.dcSwap{align-self:center}
+.dcFirst{margin:0!important;text-align:center;font-size:calc(14px*var(--fs));color:var(--mute)}.dcFirst b{color:var(--ink)}
+.form.dcForm{margin:0;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.dcTogs{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.dcTog{min-height:40px;padding:4px 14px;border-radius:12px;background:#10172a;border:1px solid #34405e;color:#c3cce2;font-size:calc(13.5px*var(--fs));font-weight:650}
+.dcTog.on{background:#ffbc5422;border-color:var(--gold);color:#ffd592}
+.dcCols{display:grid;gap:12px;min-width:0}@media(min-width:760px){.dcCols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
+.dcRows{display:grid;gap:8px}
+.dcRow{display:grid;gap:6px;padding:10px 12px;border-radius:14px;background:#0b112480;border:1px solid #ffffff12;border-left:4px solid var(--type)}
+.dcL1{display:flex;align-items:center;gap:8px;min-width:0}.dcL1 .chip{flex:none}.dcL1 b{min-width:0;font-size:calc(15px*var(--fs));line-height:1.2}.dcL1 strong{margin-left:auto;flex:none;font-size:calc(16px*var(--fs));font-variant-numeric:tabular-nums;white-space:nowrap}
+.dcE{flex:none;font-style:normal;font-size:calc(12px*var(--fs));font-weight:800;color:var(--mute)}.dcE.up{color:#8fe0ae}.dcE.dn{color:#ff9d8f}
+.dcBar{position:relative;display:block;height:8px;border-radius:99px;background:#48202a;overflow:hidden}.dcBar i{position:absolute;inset:0 auto 0 0}.dcBar .a{background:#5fd08a}.dcBar .b{background:#e0a93f}
+.dcL2{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;font-size:calc(12.5px*var(--fs));color:var(--mute)}.dcL2 b{color:#c3cce2;font-weight:700}
+.dcRow.ko .dcL2 b{color:#8fe0ae}.dcRow.may .dcL2 b,.dcRow.two .dcL2 b{color:#ffd592}.dcRow.none{opacity:.65}
+.dcStat{margin:0!important;font-size:calc(12.5px*var(--fs));color:var(--mute)}.dcNote{padding:0 4px}
+.dcMine{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.dcMine button{display:grid;place-items:center;aspect-ratio:1;min-height:0;padding:2px;border-radius:12px;background:#ffffff06;border:1px solid var(--line)}.dcMine button.on{border-color:var(--gold);background:#ffbc5418}.dcMine .pokeart{width:90%;height:90%}
+.dcAny{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin:8px 0 12px}.spAim .dcAny{margin:0}
+.dcHp{display:grid;gap:4px;margin:12px 0;font-size:calc(14px*var(--fs));color:var(--mute)}.dcHp span{display:flex;justify-content:space-between}.dcHp b{color:var(--ink)}.dcHp input{width:100%;accent-color:var(--gold)}
+.dcBoosts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px 14px;margin-bottom:12px}.dcBoosts>div{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:calc(14px*var(--fs))}.dcBoosts .stepper b{min-width:34px;text-align:center}
+.dcDone{width:100%;margin-top:14px}
+.spTop{display:grid;gap:12px}.spTop .tcOut{margin:0}.spScarf{font-size:calc(12.5px*var(--fs));color:#ffd592}
+.spAim{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:start;padding:14px}.spAim>.dcAny,.spAim>.spBtns{grid-column:1/-1}.spAim.ok{border-color:#3d8a5c}.spAimI img{width:64px;height:64px;object-fit:contain}.spAim>div{min-width:0}.spAim p{margin:4px 0 10px;font-size:calc(14px*var(--fs));line-height:1.4;color:#c3cce2}
+.spBtns{display:flex;flex-wrap:wrap;gap:8px}.spBtns button{flex:1 1 auto;min-height:42px;padding:4px 10px;white-space:nowrap;font-size:calc(13.5px*var(--fs))}
+.spList{display:grid;gap:6px}.spRow{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:8px;padding:4px 8px;border-radius:12px;background:#0b112480;border:1px solid #ffffff10}
+.spRow>b{font-size:calc(16px*var(--fs));font-variant-numeric:tabular-nums;text-align:right}.spRow.up>b{color:#ff9d8f}.spRow.dn>b{color:#8fe0ae}
+.spRow>div{display:grid;grid-template-columns:repeat(7,minmax(0,52px));align-items:center;gap:2px;min-width:0}.spRow.me>div{display:flex;gap:8px}.spRow button{display:grid;place-items:center;width:100%;max-width:52px;height:44px;min-height:0;padding:0;border-radius:10px;background:transparent;border:1px solid transparent}.spRow button.on{border-color:var(--gold);background:#ffbc5422}.spRow button img{width:min(40px,100%);height:40px;object-fit:contain}
+.spRow .spAll{color:var(--mute);font-size:calc(12.5px*var(--fs));font-weight:700}.spRow.me{background:#ffbc541f;border-color:var(--gold)}.spMe .pokeart{width:44px;height:44px;display:block}
+.bkPage{max-width:820px;margin:0 auto;width:100%}.bkList{display:grid;gap:8px}.bkSec{padding:0;overflow:hidden}.bkSec h3{margin:0}
+.bkSec h3 button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 16px;border:0;border-radius:0;background:transparent;text-align:left;font-size:calc(16px*var(--fs));font-weight:750}.bkSec h3 .ico{flex:none;color:var(--gold)}.bkSec h3 small{margin-left:auto;color:var(--mute);font-weight:600}
+.bkSec dl{display:grid;gap:10px;margin:0;padding:2px 16px 16px}.bkSec dl>div{padding-left:12px;border-left:3px solid var(--line)}.bkSec dl>.t{border-left-color:var(--type)}.bkSec dt{font-weight:750;font-size:calc(14.5px*var(--fs))}.bkSec dd{margin:2px 0 0;color:#c3cce2;font-size:calc(14px*var(--fs));line-height:1.45}
+.bkGo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.bkGo button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;font-size:calc(14px*var(--fs))}
+.evQuick{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;margin:4px 0 10px}.evQuick>span{font-size:calc(12.5px*var(--fs));color:var(--mute)}.evQuick>div{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px}.evQuick button{min-height:40px;padding:4px 10px;font-size:calc(13px*var(--fs))}.evQuick button.on{border-color:var(--gold);background:#ffbc5422;color:#ffd592}.evQuick .quiet{display:inline-flex;align-items:center;gap:6px}
+@media(max-width:600px){.bHead .mvCan{display:none}}
+.psCopy{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;margin:0 0 8px}
+.psNotes{margin:10px 0;padding:10px 12px;border-radius:12px;background:#ffbc5414;border:1px solid #ffbc5440;font-size:calc(13px*var(--fs))}.psNotes ul{margin:4px 0 0;padding-left:18px}
+.dxCalc{display:inline-flex;align-items:center;gap:6px}.dxCalc .ico{width:16px;height:16px}
+.dxActions{gap:6px}@media(max-width:600px){.dxActions .dxShiny,.dxActions .dxAddBtn{padding:4px 11px;white-space:nowrap}}
+.teamListTools button{flex:1 1 auto;padding:6px 10px}
