@@ -477,16 +477,19 @@ function advRules(){const changed=ADV_KEYS.some(k=>cfg[k]!==DEF_CFG[k]);
   <div class="ruleGroup"><span class="segLabel">Switching</span><p class="advHint">After switching in, a Pokémon must stay for this many turns before it can switch out again.</p><div class="form rForm two">${ruleSel('swRule','Switch limit for',[['rival','Rival only'],['both','Both trainers'],['none','Nobody']])}<label>Locked in for (turns)<input type="number" min="0" max="10" data-c="swCD" value="${cfg.swCD}" ${cfg.swRule==='none'?'disabled':''}></label></div></div></div>
  <div class="advFoot"><button type="button" id="advReset"${changed?'':' disabled'}>${icon('undo')}Defaults</button><button type="button" class="pri" id="advDone">Done</button></div>`,()=>{
   bindRuleInputs($('#modalc'),()=>{const r=$('#advReset');if(r)r.disabled=!ADV_KEYS.some(k=>cfg[k]!==DEF_CFG[k]);const cd=$('#modalc [data-c="swCD"]');if(cd)cd.disabled=cfg.swRule==='none'});$('#advDone').onclick=closeModal;
-  $('#advReset').onclick=()=>{for(const k of ADV_KEYS)cfg[k]=DEF_CFG[k];save();advSumFill();advRules()}})}
+  $('#advReset').onclick=()=>{for(const k of ADV_KEYS)cfg[k]=DEF_CFG[k];save();advSumFill();rulesResetOn();advRules()}})}
 function advSumFill(){const el=$('#rAdvSum');if(el)el.innerHTML=advChips()}
 // Every rule box: save the new value straight away.
-const rulesDefault=()=>Object.keys(DEF_CFG).every(k=>k==='me'||k==='rival'||JSON.stringify(cfg[k]??null)===JSON.stringify(DEF_CFG[k]??null));
+const kitText=k=>Object.entries(cleanBag(k||BAG_KIT,cfg.bag)).sort().join();
+const rulesDefault=()=>Object.keys(DEF_CFG).every(k=>k==='me'||k==='rival'||JSON.stringify(cfg[k]??null)===JSON.stringify(DEF_CFG[k]??null))&&kitText(cfg.kit)===kitText();
+// "Restore default rules" can be used as soon as a rule differs, without drawing the page again.
+function rulesResetOn(){const b=$('#rReset');if(b)b.disabled=rulesDefault()}
 function fmtFit(k){if(cfg.size<cfg.fmt){if(k==='size')cfg.fmt=Math.max(1,cfg.size);else cfg.size=cfg.fmt}}
 function bindRuleInputs(root,after){root.querySelectorAll('[data-c]').forEach(e=>e.onchange=()=>{const k=e.dataset.c;let v=e.type==='checkbox'?e.checked:e.value;
   if(['lvl','every','swCD'].includes(k)&&String(e.value).trim()==='')v=cfg[k];
   if(['lvl','size','every','start','swCD','speed','fmt','bag'].includes(k))v=+v;if(k==='lvl')v=clamp(v|0,1,100);if(k==='every')v=clamp(v|0,1,20);if(k==='swCD')v=clamp(v|0,0,10);if(k==='me'||k==='rival')v=String(v).trim().slice(0,16)||DEF_CFG[k];
   if(e.type!=='checkbox'&&e.tagName!=='SELECT'&&String(e.value)!==String(v)&&!(k==='me'&&v===DEF_CFG.me))e.value=v;cfg[k]=v;fmtFit(k);save();if(k==='me')lobbyPresence();if(['fmt','size','rotate'].includes(k))render();
-  if(ADV_KEYS.includes(k))advSumFill();if(k==='bag'){if(v&&!Object.keys(cfg.kit||{}).length){cfg.kit=null;save()}render()}after?.()})}
+  if(ADV_KEYS.includes(k))advSumFill();if(k==='bag'){if(v&&!Object.keys(cfg.kit||{}).length){cfg.kit=null;save()}render()}rulesResetOn();after?.()})}
 // Rules for the next battle: switches for on/off rules, button groups for small choices, dropdowns for the rest.
 // ---------- groups and forms switches (rules and filters) ----------
 // On means allowed (rules) or shown (filters). Filters also get "Regular Pokémon", the ones in no group.
@@ -526,7 +529,8 @@ function rulesV(){
   ${cfg.bag?`<button class="bagSum" id="kitFold" aria-expanded="${kitOpen}"><span class="bagChips">${Object.entries(kit).filter(([,c])=>c).map(([id,c])=>`<span class="bagChip" data-info="k:${id}" title="${esc(BAG[id][0])}">${bagIco(id)}${c>1?`<b>×${c}</b>`:''}</span>`).join('')||'<span class="mute sm">Nothing packed yet</span>'}</span><span class="bagCount"><b>${packed} / ${cfg.bag}</b><small>${kitOpen?'Done':'Edit'}</small></span></button>${kitOpen?bagList():''}`:''}</section>
  <section class="card rCard rArena">${head('arena','Shifting battlefield','Weather &amp; terrain')}
   ${sw('rotate','Change the arena automatically')}
-  <div class="rDep" ${cfg.rotate?'':'inert'}><div class="form rForm two"><label>Turns between changes<input type="number" min="1" max="20" data-c="every" value="${cfg.every}"></label>${sel_('start','Starting arena',FIELDS.map((f,i)=>[i,f.n]))}</div>
+  <div class="form rForm two"><label class="rDep" ${cfg.rotate?'':'inert'}>Turns between changes<input type="number" min="1" max="20" data-c="every" value="${cfg.every}"></label>${sel_('start',cfg.rotate?'Starting arena':'Arena',FIELDS.map((f,i)=>[i,f.n]))}</div>
+  <div class="rDep" ${cfg.rotate?'':'inert'}>
   <div class="ruleGroup"><span class="segLabel">When the arena changes</span>${sw('clearHz','Clear entry hazards')}${sw('keepScreens','Keep screens, Tailwind and Trick Room')}</div>
   <div class="ruleGroup"><span class="segLabel">Rift</span>${sw('surge','Rift Surges','2-turn twists every few turns')}${sw('clock','Arenas follow the clock','Night &amp; seasons')}</div>
   <details class="fold rFold"><summary>Arenas that can appear <span class="mute">${poolHint()}</span></summary><p class="sm mute">Each is used once before the list refills, and never twice in a row.</p>
@@ -1174,7 +1178,7 @@ function bind(){document.querySelectorAll('[data-go2]').forEach(b=>b.onclick=()=
   const fold=$('#kitFold');if(fold)fold.onclick=()=>{kitOpen=!kitOpen;render();$('#kitFold').focus()};
   document.querySelectorAll('[data-kit]').forEach(e=>e.onclick=()=>{const id=e.dataset.kit,less=e.previousElementSibling==null;cfg.kit=cleanBag({...cleanBag(cfg.kit||BAG_KIT,cfg.bag),[id]:+e.dataset.n},cfg.bag);save();render();
    const pair=[...document.querySelectorAll('[data-kit="'+id+'"]')];(pair[less?0:1].disabled?pair[less?1:0]:pair[less?0:1]).focus()});
-  document.querySelectorAll('[data-pool]').forEach(e=>e.onchange=()=>{const i=+e.dataset.pool;cfg.pool=e.checked?[...new Set([...cfg.pool,i])].sort((a,b)=>a-b):cfg.pool.filter(x=>x!==i);save();const n=$('.rFold summary .mute');if(n)n.textContent=poolHint();const rr=$('#rReset');if(rr)rr.disabled=rulesDefault()});
+  document.querySelectorAll('[data-pool]').forEach(e=>e.onchange=()=>{const i=+e.dataset.pool;cfg.pool=e.checked?[...new Set([...cfg.pool,i])].sort((a,b)=>a-b):cfg.pool.filter(x=>x!==i);save();const n=$('.rFold summary .mute');if(n)n.textContent=poolHint();rulesResetOn()});
   document.querySelectorAll('[data-ban]').forEach(b=>b.onclick=()=>{cfg.ban=toggleOff(cfg.ban,b.dataset.ban);save();render()});const ba=$('#banAll');if(ba)ba.onclick=()=>{cfg.ban=[];save();render()};
   $('#rReset').onclick=async()=>{if(!await askYesNo('Restore default rules?','Format, difficulty, bag, allowed Pokémon and arenas go back to the defaults. Names stay.','Restore','danger'))return;cfg={...DEF_CFG,me:cfg.me,rival:cfg.rival};save();render()}}
  if(view==='result'){bindMomentum();const rm=$('#rsMode');if(rm)rm.onclick=()=>{const p=rm.dataset.mpage;B=null;MORE.page=p;go('more',true);window.scrollTo(0,0)};const ro=$('#rpOpen');if(ro)ro.onclick=()=>{const G=NET.game,r=G?.rec;replayOpen(B.rec||(r&&{v:r.v,seed:r.seed,cfg:cleanCfg(r.cfg),teams:r.teams,names:r.names,kits:r.kits,acts:r.log,me:G.host?0:1}),'result')}}

@@ -25,7 +25,10 @@ function useTeam(id){const x=teamById(id);if(!x||id===TEAMS.pri||teamBusy())retu
  const old=TEAMS.pri;team=restoreTeam(x.rows);TEAMS.pri=id;if(TEAMS.sec===id)TEAMS.sec=old;sel=0;teamHist=[];teamsStore();commitTeam();return true}
 function swapSecondary(){const s=secTeam();if(s)useTeam(s.id)}
 function addTeam(builds,name,primary=false){if(TEAMS.list.length>=TEAMS_MAX){modal(`<h3>Too many teams</h3><p>You can keep up to ${TEAMS_MAX} teams. Delete one first.</p><button id="mclose">OK</button>`);return null}
- const x={id:hex(4),name:teamNameClean(name)||teamFreeName(),rows:teamRows(builds)};TEAMS.list.push(x);teamsStore();if(primary)useTeam(x.id);return x}
+ const x={id:hex(4),name:teamNameClean(name)||teamFreeName(),rows:teamRows(builds)};TEAMS.list.push(x);teamsStore();if(primary&&!B?.live)useTeam(x.id);return x}
+// A new team that was meant to be used at once, while a battle is going on: it is saved, and says what to do next.
+function teamWaits(x){if(TEAMS.pri===x.id)return false;closeAllModals();
+ modal(`<h3>${esc(x.name)} is saved</h3><p>You can’t change your team during a battle. When it is over, open My teams to use this one.</p><button id="mclose">OK</button>`);return true}
 function renameTeam(id,name){const x=teamById(id),n=teamNameClean(name);if(x&&n){x.name=n;teamsStore()}}
 function deleteTeam(id){if(id===TEAMS.pri)return;TEAMS.list=TEAMS.list.filter(x=>x.id!==id);if(TEAMS.sec===id)TEAMS.sec=null;teamsStore()}
 function markSecondary(id){if(id===TEAMS.pri)return;TEAMS.sec=TEAMS.sec===id?null:id;teamsStore()}
@@ -44,7 +47,7 @@ function teamsModal(){const order=[priTeam(),secTeam(),...TEAMS.list.filter(x=>x
  <div class="teamListTools"><button type="button" id="teamNew" ${TEAMS.list.length>=TEAMS_MAX?'disabled':''}>${icon('plus')}<span>New team</span></button><button type="button" id="teamImp" ${TEAMS.list.length>=TEAMS_MAX?'disabled':''}>${icon('qr')}<span>Add from code</span></button></div>`,()=>{
   $('#teamImp').onclick=()=>{MPEEK=true;try{importTeam()}finally{MPEEK=false}};
   $('#modalc').querySelectorAll('[data-teamrow]').forEach(b=>b.onclick=()=>teamMenu(b.dataset.teamrow));
-  $('#teamNew').onclick=async()=>{const r=await askTeamName('New team',teamFreeName(),[['use','Create and use','pri']],'Starts from the default team.');if(!r)return;if(addTeam(DEF_TEAM(),r.name,true))closeAllModals();else teamsModal()}})}
+  $('#teamNew').onclick=async()=>{const r=await askTeamName('New team',teamFreeName(),[['use','Create and use','pri']],'Starts from the default team.');if(!r)return;const x=addTeam(DEF_TEAM(),r.name,true);if(!x)teamsModal();else if(!teamWaits(x))closeAllModals()}})}
 // What can be done with one team. Opens over the list; closing it goes back to the list.
 function teamMenu(id){const x=teamById(id);if(!x)return;const pri=id===TEAMS.pri,sec=id===TEAMS.sec;
  MPEEK=true;try{modal(`<h3 class="teamsH">${esc(x.name)}${teamBadge(id)}</h3><div class="teamRowMons big">${teamBuilds(x).map(b=>sprite(b,false)).join('')}</div>

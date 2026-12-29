@@ -28,9 +28,9 @@ const WN={sun:'Harsh sunlight',rain:'Rain',sand:'Sandstorm',snow:'Snow',wind:'St
 const E={sa:[0,0,0,252,4,252],pa:[0,252,0,0,4,252],tk:[252,0,252,0,4,0],ts:[252,0,0,252,4,0],tp:[252,252,0,0,4,0],sd:[252,0,4,0,252,0]};
 // The playable roster and moves come exclusively from the Pokémon export.
 const SP=[];
-const BATTLE_VERSION=POKE_DATA.version+'-11';
-// Battles recorded by these versions still play back the same: rpBuild marks them (cfg.v9, cfg.v10), and the engine keeps to their rules.
-const RECORD_OK=v=>[BATTLE_VERSION,POKE_DATA.version+'-10',POKE_DATA.version+'-9',POKE_DATA.version+'-8'].includes(v);
+const BATTLE_VERSION=POKE_DATA.version+'-12';
+// Battles recorded by these versions still play back the same: rpBuild marks them (cfg.v9, cfg.v10, cfg.v11), and the engine keeps to their rules.
+const RECORD_OK=v=>[BATTLE_VERSION,POKE_DATA.version+'-11',POKE_DATA.version+'-10',POKE_DATA.version+'-9',POKE_DATA.version+'-8'].includes(v);
 const moveIndex=new Map(), dexIndex=new Map();
 for(const move of POKE_DATA.moves){
   move.id=MV.length; MV.push(move); moveIndex.set(move.num,move.id);

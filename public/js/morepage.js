@@ -144,7 +144,8 @@ function tcPick(i){const C=tcCustom(),cur=C[i],norm=v=>v.toLowerCase().normalize
 // Keep the built team in My teams, exactly as it is here.
 function tcUse(){const C=tcCustom();if(C.length<6)return;
  askTeamName('Save this team',teamFreeName(),[['save','Save'],['use','Save and use','pri']]).then(r=>{if(!r)return;
-  const x=addTeam(C.map(tcCopy),r.name,r.key==='use');if(!x)return;if(r.key==='use'){TCV.src='mine';TCV.out=null;TCV.limit=12;window.scrollTo(0,0)}else TCV.saved=x.name;render()})}
+  const x=addTeam(C.map(tcCopy),r.name,r.key==='use');if(!x)return;const used=TEAMS.pri===x.id;
+  if(used){TCV.src='mine';TCV.out=null;TCV.limit=12;window.scrollTo(0,0)}else TCV.saved=x.name;render();if(r.key==='use'&&!used)teamWaits(x)})}
 function bindTeamCov(){const p=$('#tcPage');if(!p)return;if(typeof fitWords==='function')fitWords(p);
  p.onclick=e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
   if(d.tctab){TCV.tab=d.tctab;const w=p.querySelector('.tcTabbed');w.dataset.tct=d.tctab;w.querySelectorAll('[data-tctab]').forEach(x=>x.setAttribute('aria-selected',x===t));return}

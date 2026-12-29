@@ -1,7 +1,7 @@
 // Offline support: the game itself works offline; playing others needs the same Wi-Fi.
 // Pokémon pictures in art/ are kept the first time each one is shown, in a store of their own that updates don't empty.
 // Raise ART only when pictures themselves are replaced.
-const CACHE = 'pokemon-rift-v77', ART = 'pokemon-rift-art-1';
+const CACHE = 'pokemon-rift-v78', ART = 'pokemon-rift-art-1';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './pokemon.js', './pokedex.js', './levelup.js',
   './css/app.css', './img/feature.png', './img/logo.svg', './js/data.js', './js/arenaart.js', './js/engine.js', './js/moves.js', './js/coach.js', './js/ui.js', './js/dexpage.js', './js/typepage.js', './js/morepage.js', './js/holdinfo.js', './js/momentum.js', './js/quiz.js', './js/riftquiz.js', './js/feel.js', './js/rivals.js', './js/replay.js', './js/riftrun.js', './js/rifttower.js', './js/daily.js', './js/resume.js', './js/qr.js', './js/draft.js', './js/cup.js', './js/online.js', './js/teams.js', './js/badges.js', './js/settings.js', './js/main.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });

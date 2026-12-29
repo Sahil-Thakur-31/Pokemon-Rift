@@ -207,6 +207,11 @@ async function main(){
  if(part('near')){const sa=store(),a0=launch(sa),id=a0.PEER;a0.kill();const sb=store();sb.setItem('ca6_profile',sa.getItem('ca6_profile'));const c=launch(store()),a=launch(sa),b=launch(sb);assert.equal(b.PEER,id,'copied');
   await until('all three see each other',()=>[a,b,c].every(x=>x.NET.peers.filter(p=>!p.isMe).length===2));const ids=[sa,sb].map(s=>JSON.parse(s.getItem('ca6_profile')).id);assert.equal(ids.filter(x=>x===id).length,1,'one phone keeps the id');assert.notEqual(ids[0],ids[1]);
   assert.equal(new Set(c.NET.peers.map(p=>p.peer)).size,3);for(const x of [a,b,c])x.kill()}
+ // The same, but one of the two phones has a battle to rejoin: it keeps the id its opponent waits for, and the other one changes.
+ if(part('twin'))await Promise.all([1,2,3].map(async()=>{const{a,b,sb}=await pair(1);const id=b.PEER;await until('turn',()=>ready(a)&&ready(b));choose(a);choose(b);await until('turn 2',()=>a.state().S.d>=1||a.state().S.turn>1);b.kill();
+  const sc=store();sc.setItem('ca6_profile',sb.getItem('ca6_profile'));const c=launch(sc),b2=launch(sb);await until('the copy takes another id',()=>JSON.parse(sc.getItem('ca6_profile')).id!==id,40000);assert.equal(JSON.parse(sb.getItem('ca6_profile')).id,id,'the phone with a battle keeps its id');
+  await b2.rejoinBattle();const at=a.state().S.turn;for(const x of[a,b2])x.setCfg({speed:.15});const t=Date.now();while(a.state().S.phase!=='over'&&a.state().S.turn<at+2&&Date.now()-t<20000){for(const x of[a,b2])if(ready(x))choose(x);await wait(5)}
+  assert.ok(a.state().S.phase==='over'||a.state().S.turn>=at+2,'the battle goes on');for(const x of[a,b2,c])x.kill()}));
  if(part('near')){const sa=store(),sb=store();let a=launch(sa),b=launch(sb);for(const x of [a,b])x.setCfg({fmt:1,speed:.15});
   await see(a,b);
   for(const x of [a,b])assert.match(other(x===a?b:a,x).nm,/^Guest [0-9A-F]{4}$/,'a player with no name is listed as a guest');

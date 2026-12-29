@@ -69,7 +69,7 @@ function rvRecord(id,S){const all=rvMem(),x=rvOne(id),res=S.winner===-1?'d':S.wi
  const to=rivalLead(B?.rec?.acts);if(to!=null){const p=SP[S.sides[0].team[to]?.sp]?.pid;if(p)x.leads[p]=(x.leads[p]||0)+1}all[id]=x;ls.set('rivalMem',all)}
 // sv: a saved battle to carry on with (resume.js).
 function startRival(id,ok,sv){const r=rivalById(id);if(!r)return;if(!sv)soloBack();if(B?.live)return leaveLive(B.mode?.k==='rival'&&B.mode.id===id,()=>startRival(id,ok));if(!ok&&cfg.ban.length)return rulesCheck(()=>startRival(id,1));const mine=battleTeam(),m=rvOne(r.id),lead=rvFavLead(m);
- const foe=sv?sv.rec.teams[1].map(sanitizeBuild):rvOrder(rivalTeam(r),lead).slice(0,Math.max(cfg.size,1)),pid=SP[foe[0].sp].pid;let said=-1;
+ const foe=sv?sv.rec.teams[1].map(sanitizeBuild):rvOrder(rivalTeam(r),lead).slice(0,Math.max(mine.length,1)),pid=SP[foe[0].sp].pid;let said=-1;
  const say=t=>rivalSay(r.n,t,pid,r.c);
  startBattle({mine,foe,name:r.n,style:{k:r.k},...sv,intro:`${r.n} the ${r.t} wants to battle!`,mode:{k:'rival',id:r.id,label:r.n+' · '+r.t,againLabel:'Rematch',sub:`${r.ic} ${r.plan} · ${RV_STYLE[r.k]}`,
   start:()=>setTimeout(()=>say(rvIntro(r)),900),
@@ -100,7 +100,7 @@ function ghostTraits(g){const t=Math.max(1,g.turns),sw=g.sw/t,lead=Object.entrie
 function startGhost(peer,ok,sv){const g=ghMap()[peer];if(!g?.team?.length)return;if(!sv)soloBack();if(B?.live)return leaveLive(B.mode?.k==='ghost'&&B.mode.id===peer,()=>startGhost(peer,ok));if(!ok&&cfg.ban.length)return rulesCheck(()=>startGhost(peer,1));let team=g.team.map(sanitizeBuild);
  const lead=Object.entries(g.leads).sort((a,b)=>b[1]-a[1])[0];if(lead){const i=team.findIndex(b=>SP[b.sp].pid===+lead[0]);if(i>0)team=[team[i],...team.filter((_,j)=>j!==i)]}
  const name=g.nm+'’s ghost',pid=SP[team[0].sp].pid,say=t=>rivalSay(name,t,pid,'#b9a6ff'),tr=ghostTraits(g);
- startBattle({foe:team.slice(0,Math.max(cfg.size,1)),name,style:sv?sv.rec.style:ghostStyle(g),...sv,intro:`👻 A ghost of ${g.nm} appears! It learned from ${g.n} battle${g.n===1?'':'s'} with you.`,
+ startBattle({foe:team.slice(0,Math.max(battleTeam().length,1)),name,style:sv?sv.rec.style:ghostStyle(g),...sv,intro:`👻 A ghost of ${g.nm} appears! It learned from ${g.n} battle${g.n===1?'':'s'} with you.`,
   mode:{k:'ghost',id:peer,label:'Ghost · '+g.nm,againLabel:'Rematch',sub:tr.length?'👻 '+tr.slice(0,3).join(' · '):'',start:()=>setTimeout(()=>say(tr.length?tr.slice(0,2).join(' · ')+'. Just like the real me.':'Let’s see if you can beat me twice.'),900),again:()=>startGhost(peer)}})}
 
 // ---------- the Rivals page (More → Rivals) ----------

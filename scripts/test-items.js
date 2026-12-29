@@ -2,8 +2,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const read=name=>fs.readFileSync(path.join(__dirname,'..','public',name),'utf8');
 const G=new Function('document','localStorage',['pokemon.js','pokedex.js','js/data.js','js/engine.js','js/moves.js'].map(read).join('\n')+
- '\nreturn {SP,MV,IT,ITEM_GROUPS,itemName,dexIndex,build,newBattle,step,act,calc,DEF_CFG,canEvolve}')({},{getItem:()=>null,setItem(){}});
-const {SP,MV,IT,ITEM_GROUPS,itemName,dexIndex,build,newBattle,step,act,calc,DEF_CFG,canEvolve}=G;
+ '\nreturn {SP,MV,IT,ITEM_GROUPS,itemName,dexIndex,build,newBattle,step,act,calc,DEF_CFG,canEvolve,FIELDS}')({},{getItem:()=>null,setItem(){}});
+const {SP,MV,IT,ITEM_GROUPS,itemName,dexIndex,build,newBattle,step,act,calc,DEF_CFG,canEvolve}=G,SUN=G.FIELDS.findIndex(f=>f.w==='sun');
 const mon=n=>build(dexIndex.get(n)),mv=k=>{const m=MV.find(m=>m.key===k);assert.ok(m,'no move '+k);return m};
 const kit=(id,ab,moves,it='none')=>{const b=mon(id);if(ab)b.ab='pk_'+ab;b.mv=[].concat(moves).map(k=>mv(k).id);b.it=it;return b};
 const CFG={...DEF_CFG,rotate:false,rolls:false,crit:false,bag:0,swRule:'off'};
@@ -68,5 +68,29 @@ rule('Safety Goggles: no powder, no sandstorm damage',()=>{const S=start([kit(14
 rule('A Poison type clears Toxic Spikes away even in Heavy-Duty Boots',()=>{for(const v9 of[false,true]){const S=newBattle({...CFG,v9,size:6,fmt:1},[[kit(143,null,'splash'),kit(89,null,'splash','boots')],[kit(143,'thickfat','splash')]],['A','B'],7);step(S,[sw(0),sw(0)]);S.sides[0].hz.tspikes=2;step(S,[sw(1),m0]);assert.equal(S.sides[0].hz.tspikes,v9?2:0);assert.equal(act(S,0).status,null)}});
 rule('Fling works with every item, and orbs pass on their status',()=>{const S=start([kit(143,'thickfat','fling','belt')],[kit(143,'thickfat','splash')]);bulkUp(S,1);step(S,[m0,m0]);assert.ok(lost(S,1)>0);assert.equal(act(S,0).it,'none');
  const T=start([kit(143,'thickfat','fling','flameorb')],[kit(143,'thickfat','splash')]);bulkUp(T,1);step(T,[m0,m0]);assert.equal(act(T,1).status,'brn')});
+// ---- 1.13.7: battles that didn't match the game's own text. v11: battles saved by older versions keep the old way. ----
+const rift=(S,k)=>{S.surge={k,left:9};return S},both=fn=>{for(const v11 of[false,true])fn(v11)};
+const begin=(v11,A,B,o={})=>{const S=newBattle({...CFG,size:6,fmt:1,...o,v11},[A,B],['A','B'],7);step(S,o.fmt===2?[{k:'multi',a:[sw(0),sw(1)]},{k:'multi',a:[sw(0),sw(1)]}]:[sw(0),sw(0)]);return S};
+rule('Booster Energy is used when an arena change or the end of Magic Room calls for it',()=>both(v11=>{let S=begin(v11,[kit(984,'protosynthesis','splash','booster')],[kit(143,'thickfat','splash')],{rotate:true,every:1,start:SUN,pool:[0]});
+ for(let i=0;i<3;i++)step(S,[m0,m0]);assert.equal(S.weather.k,null);assert.equal(act(S,0).it,v11?'booster':'none');
+ S=begin(v11,[kit(143,'thickfat','splash'),kit(984,'protosynthesis','splash','booster')],[kit(143,'thickfat','splash')]);S.magic=3;step(S,[sw(1),m0]);assert.equal(act(S,0).it,'booster');for(let i=0;i<3;i++)step(S,[m0,m0]);assert.equal(act(S,0).it,v11?'booster':'none')}));
+rule('Inverse Rift: Ground hits Flying types hard, Levitate and Air Balloon still help, Stealth Rock turns around',()=>both(v11=>{const e=(foe,ab,it)=>{const S=rift(begin(v11,[kit(51,null,'earthquake')],[kit(foe,ab,'splash',it)]),'inverse');return calc(S,0,1,mv('earthquake'),{roll:100}).e};
+ assert.equal(e(18,'keeneye'),v11?0:2);assert.equal(e(18,'keeneye','balloon'),0);assert.equal(e(92,'levitate'),0);
+ const S=begin(v11,[kit(143,'thickfat','splash'),kit(6,null,'splash')],[kit(143,'thickfat','splash')]);rift(S,'inverse');S.sides[0].hz.rocks=1;step(S,[sw(1),m0]);const m=act(S,0);assert.equal(m.maxhp-m.hp,Math.floor(m.maxhp*(v11?4:.25)/8))}));
+rule('Wide Guard stops Expanding Force when it hits everyone',()=>both(v11=>{const S=begin(v11,[kit(65,null,'expandingforce'),kit(143,'thickfat','splash')],[kit(237,'intimidate','wideguard'),kit(143,'thickfat','splash')],{fmt:2});S.terrain={k:'psychic',left:5};
+ step(S,[{k:'multi',a:[{...m0,t:2},m0]},{k:'multi',a:[m0,m0]}]);assert.equal(lost(S,2)+lost(S,3)>0,v11)}));
+rule('Echo Rift: fixed damage echoes at half',()=>both(v11=>{const S=rift(begin(v11,[kit(65,null,'seismictoss')],[kit(143,'thickfat','splash')]),'echo');bulkUp(S,1);step(S,[m0,m0]);assert.equal(lost(S,1),v11?200:150)}));
+rule('Mega Sol: Solar Beam needs no charging, Weather Ball is Fire, Synthesis and Growth work as in sunshine, also in rain',()=>both(v11=>{const go=(move,wx)=>{const S=begin(v11,[form('Meganium-Mega','megasol',move)],[kit(143,'thickfat','splash')]);if(wx)S.weather={k:wx,left:5};bulkUp(S,1);return S};
+ let S=go('solarbeam','rain');step(S,[m0,m0]);assert.equal(lost(S,1)>0,!v11);
+ const p=w=>calc(go('solarbeam',w),0,1,mv('solarbeam'),{roll:100}).dmg;assert.equal(p('rain')===p(null),!v11);
+ assert.equal(calc(go('weatherball'),0,1,mv('weatherball'),{roll:100}).type,v11?0:1);
+ S=go('growth');step(S,[m0,m0]);assert.equal(act(S,0).bo.atk,v11?1:2);
+ S=go('synthesis');const m=act(S,0);m.maxhp=300;m.hp=1;step(S,[m0,m0]);assert.equal(m.hp,v11?151:201)}));
+rule('Icy Rock, Smooth Rock and Light Clay work with every way to start snow, sand and screens',()=>both(v11=>{const n=v11?4:7;
+ let S=begin(v11,[kit(199,null,'chillyreception','icyrock')],[kit(143,'thickfat','splash')]);step(S,[m0,m0]);assert.equal(S.weather.k,'snow');assert.equal(S.weather.left,n);
+ S=begin(v11,[kit(843,'sandspit','splash','smoothrock')],[kit(143,'thickfat','tackle')]);step(S,[m0,m0]);assert.equal(S.weather.k,'sand');assert.equal(S.weather.left,n);
+ for(const[k,x]of[['glitzyglow','light'],['baddybad','reflect']]){S=begin(v11,[form('Eevee-Starter',null,k,'clay')],[kit(143,'thickfat','splash')]);step(S,[m0,m0]);assert.equal(S.sides[0].scr[x],n)}}));
+rule('Teraform Zero: Castform goes back to its usual form with the weather',()=>both(v11=>{const S=begin(v11,[kit(143,'thickfat','splash'),form('Terapagos-Stellar','teraformzero','splash')],[kit(351,'forecast',['sunnyday','splash'])]);
+ step(S,[m0,m0]);assert.equal(SP[act(S,1).sp].n,'Castform-Sunny');step(S,[sw(1),m1]);assert.equal(S.weather.k,null);assert.equal(SP[act(S,1).sp].n,v11?'Castform-Sunny':'Castform')}));
 function bulkUp(S,p){const m=act(S,p);m.maxhp=m.hp=9000}
 console.log(bad.length?`FAIL – ${bad.length} of ${n} item rules`:`PASS – ${n} held-item rules`);process.exit(bad.length?1:0);

@@ -159,10 +159,11 @@ function lanRoom(){
  }
  async function answer(op,data){if(op==='profile')return publicMe();if(op==='watch'&&typeof watchAnswer==='function')return watchAnswer(data);throw Error('Unknown request.')}
  // Another phone with this phone's id: Android copied the game to a new phone and both are in use. Neither would see the other,
- // so one of them (the lower b, which both can tell) takes a new id, once it is not in a battle or a cup.
+ // so one of them (the lower b, which both can tell) takes a new id, once it is not in a battle or a cup and has no battle to
+ // rejoin (the opponent waits for the old id). If that one can't, the other does it a little later.
  let twinB='',twinN=0;
- function twin(b){if(!NET.native||typeof b!=='string'||!(boot<b))return;if(b!==twinB){twinB=b;twinN=0}
-  if(++twinN<3||NET.game||B?.online&&B.live||CUP.id)return;
+ function twin(b){if(!NET.native||typeof b!=='string'||b===boot)return;if(b!==twinB){twinB=b;twinN=0}
+  if(++twinN<(boot<b?3:12)||NET.game||B?.online&&B.live||CUP.id||savedBattle(true))return;
   twinN=0;ME.id=PEER=hex(8);ls.set('profile',ME);publish()}
  function receive(host,text){
   if(dead)return;const d=netRead(text);

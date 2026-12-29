@@ -27,7 +27,7 @@ const FIXED_TYPE=new Set(['judgment','multiattack','naturalgift','revelationdanc
 const ATE={galvanize:3,aerilate:9,refrigerate:5,pixilate:17,dragonize:14};
 // The type a move really has for this user right now.
 function moveType(S,a,mv){let type=mv.t,boost=1;const aa=a.ability,k=mv.key,n=spName(a);if(type<0)return{type,boost};
- if(k==='weatherball')type={sun:1,rain:2,sand:12,snow:5}[wk(S)]??type;
+ if(k==='weatherball')type={sun:1,rain:2,sand:12,snow:5}[wkFor(S,a)]??type;
  if(k==='terrainpulse'&&grounded(a,S))type={electric:3,grassy:4,psychic:10,misty:17}[S.terrain.k]??type;
  if(k==='aurawheel'&&n==='Morpeko-Hangry')type=15;
  if(k==='hiddenpower')type=hiddenType(a);
@@ -42,10 +42,12 @@ function moveType(S,a,mv){let type=mv.t,boost=1;const aa=a.ability,k=mv.key,n=sp
  return{type,boost}}
 // Type effectiveness of one attack, with every exception: Scrappy, Foresight, Gravity, Freeze-Dry, Flying Press, Tar Shot…
 function effOf(S,a,d,mv,type,da=d.ability){if(type<0)return 1;const k=mv.key;
- if(type===8&&airborne(d,S,da)){if(k!=='thousandarrows')return 0;if(d.ty.includes(9))return 1}
+ // An Inverse Rift makes the Flying type weak to Ground moves. Levitate, an Air Balloon and the like still keep them off.
+ const flip=S.surge?.k==='inverse'&&!S.cfg.v11;
+ if(type===8&&airborne(d,S,da,!flip)){if(k!=='thousandarrows')return 0;if(d.ty.includes(9))return 1}
  const see=['scrappy','mindseye'].includes(a.ability)||d.v.fore;let e=1;
  for(const t of d.ty){if(t<0)continue;let x=CH[type][t];
-  if(x===0&&(t===13&&see&&(type===0||type===6)||t===15&&d.v.miracle&&type===10||t===9&&type===8||t===17&&k==='nihillight'))x=1;
+  if(x===0&&(t===13&&see&&(type===0||type===6)||t===15&&d.v.miracle&&type===10||t===9&&type===8&&!flip||t===17&&k==='nihillight'))x=1;
   if(k==='freezedry'&&t===2)x=2;if(k==='flyingpress')x*=CH[9][t];
   // Strong winds take away the Flying type's weaknesses.
   if(t===9&&x>1&&wk(S)==='wind')x=1;
@@ -88,7 +90,7 @@ function movePower(S,as,ds,a,d,mv,o){if(o.pw!=null)return o.pw;const k=mv.key,p=
   case'pursuit':return o.chase?p*2:p;
   case'stompingtantrum':case'temperflare':return a.failPrev?p*2:p;
   case'acrobatics':return a.it==='none'?p*2:p;
-  case'weatherball':return wk(S)&&wk(S)!=='wind'?p*2:p;case'terrainpulse':return S.terrain.k&&grounded(a,S)?p*2:p;
+  case'weatherball':{const w=wkFor(S,a);return w&&w!=='wind'?p*2:p}case'terrainpulse':return S.terrain.k&&grounded(a,S)?p*2:p;
   case'risingvoltage':return S.terrain.k==='electric'&&grounded(d,S)?p*2:p;
   case'watershuriken':return spName(a)==='Greninja-Ash'&&a.ability==='battlebond'?p+5:p}
  return p}
@@ -109,11 +111,13 @@ function calc(S,as,ds,mv,o={}){const a=o.a||act(S,as),d=act(S,ds),L=S.cfg.lvl,fl
  // Tera Shell: at full HP every attack is not very effective, and so is every later hit of the same move.
  if(da==='terashell'&&spName(d)==='Terapagos-Terastal'&&(o.shell??d.hp===d.maxhp)&&type>=0)e=.5;
  if(flags.ohko)return{dmg:d.hp,e:1,type};
- if(flags.fixed)return{dmg:flags.fixed==='level'?L:flags.fixed==='half'?Math.max(1,Math.floor(d.hp/2)):flags.fixed,e:1,type};
- if(k==='psywave')return{dmg:Math.max(1,Math.floor((o.wave??100)*L/100)),e:1,type};
- if(k==='endeavor')return{dmg:Math.max(0,d.hp-a.hp),e:1,type};
+ // An Echo Rift repeats fixed damage at half, too.
+ const set=n=>({dmg:o.echo&&!S.cfg.v11&&n>0?Math.max(1,Math.floor(n/2)):n,e:1,type});
+ if(flags.fixed)return set(flags.fixed==='level'?L:flags.fixed==='half'?Math.max(1,Math.floor(d.hp/2)):flags.fixed);
+ if(k==='psywave')return set(Math.max(1,Math.floor((o.wave??100)*L/100)));
+ if(k==='endeavor')return set(Math.max(0,d.hp-a.hp));
  if(k==='finalgambit')return{dmg:a.hp,e:1,type};
- if(flags.counter){const hit=a.hitBy?.[flags.counter==='any'?'A':flags.counter];return{dmg:hit?Math.max(1,Math.floor(hit.dmg*(flags.counter==='any'?1.5:2))):0,e:1,type}}
+ if(flags.counter){const hit=a.hitBy?.[flags.counter==='any'?'A':flags.counter];return set(hit?Math.max(1,Math.floor(hit.dmg*(flags.counter==='any'?1.5:2))):0)}
  const base=movePower(S,as,ds,a,d,mv,o);if(!base)return{dmg:0,e,type};
  const phys=moveClass(S,a,d,mv)==='P',defKey=phys||['psyshock','psystrike','secretsword'].includes(k);
  // Shell Side Arm makes contact when it turns physical.
@@ -139,7 +143,7 @@ function calc(S,as,ds,mv,o={}){const a=o.a||act(S,as),d=act(S,ds),L=S.cfg.lvl,fl
   ||k==='retaliate'&&S.sides[sideOf(as)].downT===S.turn-1||k==='fusionflare'&&S.lastOK==='fusionbolt'||k==='fusionbolt'&&S.lastOK==='fusionflare'||o.lucky)P=cm(P,2);
  if(k==='knockoff'&&d.it!=='none'&&(S.cfg.v10||!boundItem(d))||k==='expandingforce'&&T==='psychic'&&grounded(a,S)||k==='mistyexplosion'&&T==='misty'&&grounded(a,S)||k==='psyblade'&&T==='electric'||k==='gravapple'&&S.grav||o.first15)P=cm(P,1.5);
  if((k==='collisioncourse'||k==='electrodrift')&&e>1)P=cm(P,5461/4096);
- if((k==='solarbeam'||k==='solarblade')&&['rain','sand','snow'].includes(W))P=cm(P,.5);
+ if((k==='solarbeam'||k==='solarblade')&&['rain','sand','snow'].includes(wkFor(S,a)))P=cm(P,.5);
  if(S.mud&&type===3||S.wsp&&type===1)P=cm(P,1352/4096);
  if(grounded(a,S)&&(T==='electric'&&type===3||T==='grassy'&&type===4||T==='psychic'&&type===10))P=cm(P,5325/4096);
  if(T==='misty'&&type===14&&grounded(d,S))P=cm(P,.5);if(T==='grassy'&&['earthquake','magnitude','bulldoze'].includes(k)&&grounded(d,S))P=cm(P,.5);
@@ -207,9 +211,10 @@ function critChance(S,m,d,ds,mv,da){if(!S.cfg.crit||['shellarmor','battlearmor']
  if(mv.e.wc||m.v.laser||m.ability==='merciless'&&PSN.includes(d.status))return 1;
  return[1/24,1/8,1/2][(mv.e.hc||0)+(m.ability==='superluck'?1:0)+(held(S,m)==='scope'?1:0)+(m.v.focus?2:0)+(m.v.cheer||0)]??1}
 
+// Expanding Force on Psychic Terrain and Stellar Terapagos's Tera Starstorm hit every foe.
+const reachOf=(S,m,mv)=>mv.key==='expandingforce'&&S.terrain.k==='psychic'&&grounded(m,S)||mv.key==='terastarstorm'&&spName(m)==='Terapagos-Stellar'?'F':mv.tg||'n';
 // Who a move hits. t is the position the trainer aimed at (single-target moves in double and triple battles).
-function targetsOf(S,p,mv,t,fixed){let tg=mv.tg||'n';const m=act(S,p);
- if(mv.key==='expandingforce'&&S.terrain.k==='psychic'&&grounded(m,S)||mv.key==='terastarstorm'&&spName(m)==='Terapagos-Stellar')tg='F';
+function targetsOf(S,p,mv,t,fixed){const m=act(S,p),tg=reachOf(S,m,mv);
  if(tg==='S'||tg==='L')return[];
  if(tg==='Y')return allies(S,p,true).slice(0,1);
  if(tg==='P')return[t!=null&&allies(S,p,true).includes(+t)?+t:p];
@@ -254,7 +259,7 @@ const boundItem=(m,it=m.it)=>it==='booster'&&PARADOX.includes(m.ability);
 function takeItem(S,q,by){const d=act(S,q);if(d.it==='none'||boundItem(d)||d.ability==='stickyhold'&&d.hp>0&&by!=null&&by!==q&&!breaker(act(S,by),{e:{},c:'P'}))return null;const it=d.it;d.it='none';d.unburden=d.ability==='unburden';return it}
 function giveItem(S,p,it,ev){const m=act(S,p);m.it=it;m.unburden=false;m.lock=-1;itemReady(S,p,ev)}
 // A Berry that is useful right now is eaten the moment its holder gets it.
-function itemReady(S,p,ev){const m=act(S,p),k=held(S,m);if(m.fainted||nerved(S,p))return;if(k==='berry'&&(m.status||m.conf>0)||k==='chesto'&&m.status==='slp')eatBerry(S,p,ev);else berryCheck(S,p,ev)}
+function itemReady(S,p,ev){const m=act(S,p),k=held(S,m);if(k==='booster'&&!m.fainted&&!S.entry&&!S.cfg.v11)paradoxCheck(S,ev);if(m.fainted||nerved(S,p))return;if(k==='berry'&&(m.status||m.conf>0)||k==='chesto'&&m.status==='slp')eatBerry(S,p,ev);else berryCheck(S,p,ev)}
 function clearHazards(S,s){const h=S.sides[s].hz,any=Object.values(h).some(x=>x);S.sides[s].hz={rocks:0,spikes:0,tspikes:0,web:0};return any}
 function addHazard(S,s,k,ev){const h=S.sides[s].hz;if(h[k]>={rocks:1,spikes:3,tspikes:2,web:1}[k])return false;h[k]++;
  ev.push({k:'msg',s:{rocks:'Jagged shards float around',spikes:'Spikes scatter across',tspikes:'Toxic Spikes scatter across',web:'A Sticky Web stretches over'}[k]+` ${S.sides[s].name}'s side!`,c:'x'});return true}
@@ -287,7 +292,7 @@ const countdown=(c,o,k,n,text)=>{if(o[k])return false;o[k]=n;c.say(text,'x')};
 // Official rounding: moves with a plain heal fraction round to nearest; weather-based heals use the 4096ths multiplier.
 const modHP=(n,f)=>Math.floor((n*Math.trunc(f*4096)+2047)/4096);
 const healPart=(c,amt)=>{if(c.m.hp>=c.m.maxhp){c.say(`${N(c.m)}'s HP is already full!`,'x');return null}return heal(c.S,c.p,amt,c.ev,c.mv.n)?undefined:false};
-const byWeather=c=>{const W=wk(c.S);return healPart(c,modHP(c.m.maxhp,W==='sun'?.667:W&&W!=='wind'?.25:.5))};
+const byWeather=c=>{const W=wkFor(c.S,c.m);return healPart(c,modHP(c.m.maxhp,W==='sun'?.667:W&&W!=='wind'?.25:.5))};
 const plusMinus=(c,b)=>{let any=false;for(const q of onField(c))if(['plus','minus'].includes(act(c.S,q).ability))any=boost(c.S,q,b,c.ev)||any;return any};
 const payHP=(c,cost,b)=>{const{m}=c;if(m.hp<=cost||m.maxhp===1||Object.keys(b).every(k=>m.bo[k]>=6))return false;dmgHP(c.S,c.p,cost,c.ev);c.say(`${N(m)} gave up some of its HP for power!`,'x');boost(c.S,c.p,b,c.ev)};
 const guard=(c,kind)=>{if(!stall(c.S,c.m))return false;c.m.protect=kind;c.say(`${N(c.m)} protected itself!`)};
@@ -337,7 +342,7 @@ const SELF={
  wish:c=>{const k=slotOf(c.p);c.sd.wish??=[];if(c.sd.wish[k])return false;c.sd.wish[k]={hp:Math.floor(c.m.maxhp/2),t:c.S.turn+1,n:N(c.m)};c.say(`${N(c.m)} made a wish!`)},
  healingwish:c=>lastGift(c,'heal'),lunardance:c=>lastGift(c,'lunar'),
  batonpass:c=>askSwitch(c.S,c.p,'pass')?undefined:false,teleport:c=>askSwitch(c.S,c.p,'out')?undefined:false,
- chillyreception:c=>{c.say(`${N(c.m)} is preparing to tell a chillingly bad joke!`,'x');const w=c.S.weather.k!=='snow'&&setWeather(c.S,'snow',c.ev,null);return askSwitch(c.S,c.p,'out')||w?undefined:false},
+ chillyreception:c=>{c.say(`${N(c.m)} is preparing to tell a chillingly bad joke!`,'x');const w=c.S.weather.k!=='snow'&&setWeather(c.S,'snow',c.ev,null);if(w&&!c.S.cfg.v11)rockTurns(c.S,c.m);return askSwitch(c.S,c.p,'out')||w?undefined:false},
  shedtail:c=>{const{S,p,m,ev}=c,cost=Math.ceil(m.maxhp/2);if(m.v.sub||m.hp<=cost||!benchOK(S,p))return false;dmgHP(S,p,cost,ev);m.v.shed=Math.floor(m.maxhp/4);c.say(`${N(m)} shed its tail to create a decoy!`);askSwitch(S,p,'shed')},
  revivalblessing:c=>{if(c.S.wait||!c.sd.team.some(x=>x.fainted))return false;c.S.wait={p:c.p,kind:'revive'}},
  ingrain:c=>{if(c.m.v.ingrain)return false;c.m.v.ingrain=1;delete c.m.v.magnet;c.say(`${N(c.m)} planted its roots!`)},
@@ -348,7 +353,7 @@ const SELF={
  recycle:c=>{if(c.m.it!=='none'||!c.m.lastItem)return false;const it=c.m.lastItem;c.m.lastItem=null;c.m.lastBerry=null;c.say(`${N(c.m)} found one ${itemName(c.m,it)}!`);giveItem(c.S,c.p,it,c.ev)},
  powertrick:c=>{const{m}=c;m.stBack??=[...m.st];[m.st[1],m.st[2]]=[m.st[2],m.st[1]];m.v.ptrick=!m.v.ptrick;c.say(`${N(m)} switched its Attack and Defense!`)},
  get powershift(){return this.powertrick},
- growth:c=>{const n=wk(c.S)==='sun'?2:1;return boost(c.S,c.p,{atk:n,spa:n},c.ev)?undefined:null},
+ growth:c=>{const n=wkFor(c.S,c.m)==='sun'?2:1;return boost(c.S,c.p,{atk:n,spa:n},c.ev)?undefined:null},
  howl:c=>{let any=false;const mb=breaker(c.m,c.mv);for(const q of onField(c)){if(q!==c.p&&act(c.S,q).ability==='soundproof'&&!mb)continue;any=boost(c.S,q,{atk:1},c.ev)||any}return any?undefined:null},
  magneticflux:c=>plusMinus(c,{def:1,spd:1}),gearup:c=>plusMinus(c,{atk:1,spa:1}),
  rototiller:c=>{let any=false;for(const q of actives(c.S)){const x=act(c.S,q);if(x.ty.includes(4)&&grounded(x,c.S))any=boost(c.S,q,{atk:1,spa:1},c.ev)||any}return any},
@@ -530,7 +535,7 @@ const AFTER={
  stoneaxe:c=>{if(!c.noExtra)addHazard(c.S,1-c.s,'rocks',c.ev)},ceaselessedge:c=>{if(!c.noExtra)addHazard(c.S,1-c.s,'spikes',c.ev)},
  icespinner:c=>clearTerrain(c.S,c.ev),steelroller:c=>clearTerrain(c.S,c.ev),
  burnup:c=>loseType(c,1),doubleshock:c=>loseType(c,3),plasmafists:c=>SELF.iondeluge(c),
- glitzyglow:c=>{if(!c.sd.scr.light){c.sd.scr.light=5;c.say(`Light Screen rises around ${c.sd.name}'s side!`,'x')}},baddybad:c=>{if(!c.sd.scr.reflect){c.sd.scr.reflect=5;c.say(`Reflect rises around ${c.sd.name}'s side!`,'x')}},
+ glitzyglow:c=>{if(!c.sd.scr.light){c.sd.scr.light=held(c.S,c.m)==='clay'&&!c.S.cfg.v11?8:5;c.say(`Light Screen rises around ${c.sd.name}'s side!`,'x')}},baddybad:c=>{if(!c.sd.scr.reflect){c.sd.scr.reflect=held(c.S,c.m)==='clay'&&!c.S.cfg.v11?8:5;c.say(`Reflect rises around ${c.sd.name}'s side!`,'x')}},
  sparklyswirl:c=>{teamCure(c,'','A soothing aroma wafted through the area!')},
  relicsong:c=>{const n=spName(c.m);if(n.startsWith('Meloetta')&&!c.m.original)formChange(c.S,c.p,n==='Meloetta'?'Meloetta-Pirouette':'Meloetta',c.ev,`${N(c.m)} transformed!`)},
  glaiverush:c=>{c.m.v.glaive=1},rage:c=>{c.m.v.rage=1},
@@ -618,7 +623,7 @@ function useMove(S,p,a,ev,o={}){const s=sideOf(p),sd=S.sides[s],m=act(S,p);if(!m
  m.lastAim=a.t;
  // ---- two-turn moves ----
  if(mv.e.two&&!charging&&o.by!=='dancer'){
-  if(['sun','rain'].includes(wk(S))&&(wk(S)==='sun'?['solarbeam','solarblade']:['electroshot']).includes(mv.key)){if(mv.key==='electroshot'){ev.push({k:'move',s:p,name:N(m),mv:mv.n,t:mt.type,charge:'charge'});boost(S,p,{spa:1},ev)}}
+  if(['sun','rain'].includes(wkFor(S,m))&&(wkFor(S,m)==='sun'?['solarbeam','solarblade']:['electroshot']).includes(mv.key)){if(mv.key==='electroshot'){ev.push({k:'move',s:p,name:N(m),mv:mv.n,t:mt.type,charge:'charge'});boost(S,p,{spa:1},ev)}}
   else{m.charge=a.i>=0?a.i:-2;m.chId=mv.id;m.chAim=a.t??tgts[0];m.semi=mv.e.two==='charge'?null:mv.e.two;ev.push({k:'move',s:p,name:N(m),mv:mv.n,t:mt.type,charge:mv.e.two});
    if(['meteorbeam','electroshot'].includes(mv.key))boost(S,p,{spa:1},ev);if(mv.key==='skullbash')boost(S,p,{def:1},ev);
    if(mv.key==='dive')gulp(S,p,ev);
@@ -749,7 +754,7 @@ const SHIELD={ks:{atk:-1},silk:{spe:-1},obstruct:{def:-2}};
 function accurate(S,p,q,mv,m=act(S,p)){const d=act(S,q),mb=breaker(m,mv),da=mb?'':d.ability;
  if(m.ability==='noguard'||d.ability==='noguard'||d.v.glaive||d.v.tele&&!mv.e.ohko||mv.e.mz&&d.v.mini||m.v.aim&&act(S,q)===sourceMon(S,m.v.aim)||mv.key==='toxic'&&m.ty.includes(7))return true;
  if(mv.e.ohko)return S.cfg.sure||rnd(S)*100<(mv.key==='sheercold'&&!m.ty.includes(5)?20:30);
- let acc=mv.a;if(mv.e.sure&&wk(S)===mv.e.sure)acc=0;if(['thunder','hurricane'].includes(mv.key)&&wk(S)==='sun')acc=50;if(!acc)return true;
+ let acc=mv.a;if(mv.e.sure&&wkFor(S,m)===mv.e.sure)acc=0;if(['thunder','hurricane'].includes(mv.key)&&wkFor(S,m)==='sun')acc=50;if(!acc)return true;
  if(mv.c==='X'&&da==='wonderskin')acc=50;
  // Official order: accuracy modifiers (chained in 4096ths, rounded once), then the accuracy/evasion stage, then a whole-number roll.
  let A=4096;const mod=x=>{A=(A*x+2048)>>12};
@@ -773,7 +778,7 @@ function avoids(S,p,q,mv,mt,ev,o,ctx){const m=act(S,p),d=act(S,q),s=sideOf(p),t=
  // Protect and its relatives. Feint-like moves break them; some moves simply go through.
  const through=e.np||m.ability==='unseenfist'&&ct,drill=m.ability==='piercingdrill'&&ct&&!X;
  if(e.bp&&(d.protect||t.wide||t.quick||t.mat||t.crafty)){d.protect=false;t.wide=t.quick=t.mat=t.crafty=0;say(`${N(m)} broke through the protection!`,'x')}
- else if(!through){const spreadMove=['F','A'].includes(mv.tg);
+ else if(!through){const spreadMove=['F','A'].includes(S.cfg.v11?mv.tg:reachOf(S,m,mv));
   const blocked=d.protect&&(!X||['pro','spiky','bunker'].includes(d.protect))||t.wide&&spreadMove||t.quick&&pri>0||t.mat&&!X;
   // Piercing Drill: a contact move goes through, doing a quarter of the damage.
   if(blocked&&drill)ctx.quarter=q;
@@ -931,7 +936,7 @@ function reactions(S,p,q,ev,x){const{m,d,s,sd,ct,phys,r,crit,done,a,mv,say}=x,dA
   if((spName(d)==='Cramorant-Gulping'||spName(d)==='Cramorant-Gorging')&&dAb==='gulpmissile'&&!d.semi){const gulp=spName(d)==='Cramorant-Gulping';formChange(S,q,'Cramorant',ev,`${N(d)} spat out its catch!`);chip(S,p,m.maxhp/4,ev);if(gulp)boost(S,p,{def:-1},ev,true,q);else setStatus(S,p,'par',ev,d)}}
  if(dAb==='cottondown')for(const x of positions(S).filter(x=>x!==q&&live(S,x)))boost(S,x,{spe:-1},ev,true,q);
  if(dAb==='toxicdebris'&&phys)addHazard(S,s===sideOf(q)?1-s:s,'tspikes',ev);
- if(dAb==='sandspit'&&S.weather.k!=='sand')setWeather(S,'sand',ev,null);if(dAb==='seedsower'&&S.terrain.k!=='grassy')setTerrain(S,'grassy',ev);
+ if(dAb==='sandspit'&&S.weather.k!=='sand'&&setWeather(S,'sand',ev,null)&&!S.cfg.v11)rockTurns(S,d);if(dAb==='seedsower'&&S.terrain.k!=='grassy')setTerrain(S,'grassy',ev);
  if(d.hp<=0)return;
  if(dAb!=='shielddust'&&held(S,d)!=='cloak'){if(ct&&m.ability==='poisontouch'&&rnd(S)<.3)setStatus(S,q,'psn',ev,m);if(m.ability==='toxicchain'&&rnd(S)<.3)setStatus(S,q,'tox',ev,m)}
  if(dAb==='justified'&&r.type===15)boost(S,q,{atk:1},ev);

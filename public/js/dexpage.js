@@ -14,10 +14,12 @@ const dxNorm=v=>String(v).toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,''
 const dxTotal=s=>s.bs.reduce((a,b)=>a+b,0);
 const dxHeight=s=>DEX_EXTRA_OK()?+(DEX_EXTRA.h[s.pid]||0):0;
 const dxBase=s=>DEX_EXTRA_OK()&&DEX_EXTRA.names[s.dex]||s.n;
-const dxForm=s=>{const b=dxBase(s);return s.alt&&s.n.startsWith(b+'-')?s.n.slice(b.length+1).replace(/-/g,' '):''};
+// Most forms are named with a dash (Rotom-Wash), a few with a space (Koraidon Limited Build).
+const dxForm=s=>{const b=dxBase(s);return s.alt&&s.n.startsWith(b)&&'- '.includes(s.n[b.length]||'x')?s.n.slice(b.length+1).replace(/-/g,' '):''};
 const dxNo=s=>'#'+String(s.dex).padStart(4,'0');
 const dxTypes=s=>s.ty.filter(t=>t>=0);
-const dxStage=s=>{if(!DEX_EXTRA_OK())return '';const X=DEX_EXTRA,from=!!X.from[s.dex],next=!!X.next[s.dex]?.length;return from?(next?'middle':'final'):(next?'first':'single')};
+// Whether this very form evolves is what Eviolite goes by, too: Galarian Corsola does, Corsola doesn't.
+const dxStage=s=>{if(!DEX_EXTRA_OK())return '';const from=!!DEX_EXTRA.from[s.dex],next=canEvolve({sp:s.id});return from?(next?'middle':'final'):(next?'first':'single')};
 const dxGender=s=>s.gr<0?'none':s.gr===0?'male':s.gr>=8?'female':'both';
 const dxVal=(s,k)=>k==='name'?(dxBase(s)+' '+dxForm(s)).toLowerCase():k==='bst'?dxTotal(s):k[0]==='s'?s.bs[+k[1]]:k==='w'?s.w:k==='h'?dxHeight(s):s.dex;
 const dxShow=(s,k)=>k==='bst'?dxTotal(s):k[0]==='s'&&k.length===2?s.bs[+k[1]]:k==='w'?(s.w/10).toFixed(1)+' kg':k==='h'?dxHeight(s).toFixed(1)+' m':'';

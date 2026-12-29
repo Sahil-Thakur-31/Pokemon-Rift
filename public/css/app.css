@@ -1841,7 +1841,7 @@ button.rAdv{display:grid;gap:12px;width:100%;min-height:0;text-align:left;font-w
 .modal .lgStory{flex-direction:column;gap:10px;max-height:none;overflow:visible;padding:0}
 .lgSheet .dashBox{flex-direction:column;gap:8px}
 .story:has(.lgTurn){gap:10px}
-.lgTurn{border:1px solid var(--line);border-radius:14px;background:#111a2e;overflow:hidden}
+.lgTurn{flex:none;border:1px solid var(--line);border-radius:14px;background:#111a2e;overflow:hidden}
 .lgTurn>header{display:flex;align-items:center;gap:8px;padding:7px 12px;background:#ffffff07;border-bottom:1px solid var(--line)}
 .lgN{font-weight:800;font-size:calc(12px*var(--fs));letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
 .lgNow{margin-left:auto;padding:1px 8px;border-radius:99px;background:#ffbc5424;color:var(--gold);font-size:calc(11px*var(--fs));font-weight:800;letter-spacing:.04em}

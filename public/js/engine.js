@@ -105,7 +105,8 @@ function useUp(S,p,k,ev){const m=act(S,p);m.it='none';m.unburden=m.ability==='un
 const weightOf=(m,mb)=>{const w=Math.max(1,(SP[m.sp].w||1)-(m.v?.light||0)),a=mb?'':m.ability;return Math.max(1,a==='heavymetal'?w*2:a==='lightmetal'?Math.floor(w/2):w)};
 const contact=(m,mv)=>!!mv.ct&&m.ability!=='longreach';
 // Off the ground: Flying types, Levitate, Magnet Rise and Telekinesis, unless Gravity, Ingrain or Smack Down holds it down.
-const airborne=(m,S,ability=m.ability)=>{const v=m.v||{};if(S?.grav||v.ingrain||v.smack)return false;return m.ty.includes(9)||ability==='levitate'||ability==='eelevate'||!!v.magnet||!!v.tele||(S?held(S,m):m.it)==='balloon'};
+// flying: whether the Flying type counts, too (an Inverse Rift asks about everything else that keeps a Pokémon in the air).
+const airborne=(m,S,ability=m.ability,flying=true)=>{const v=m.v||{};if(S?.grav||v.ingrain||v.smack)return false;return flying&&m.ty.includes(9)||ability==='levitate'||ability==='eelevate'||!!v.magnet||!!v.tele||(S?held(S,m):m.it)==='balloon'};
 const grounded=(m,S,ability)=>!m.semi&&!airborne(m,S,ability);
 function transformInto(m,d,ev,S,p){const fail=()=>{if(!S)ev.push({k:'msg',s:'But it failed!',c:'x'});return false};
  if(!d||d.fainted||m.original||d.original||d.ill||d.v.sub||d.semi)return fail();
@@ -119,6 +120,9 @@ const activeMons=S=>actives(S).map(p=>act(S,p));
 const hasActive=(S,abs)=>activeMons(S).some(m=>abs.includes(m.ability));
 // Weather as it affects battle: Cloud Nine and Air Lock switch weather effects off while either user is out.
 function wk(S){return hasActive(S,['cloudnine','airlock'])?null:S.weather.k}
+// The weather as this Pokémon's own moves see it: Mega Sol makes them work as if the sunlight were harsh.
+// v11: battles saved by older versions, where it only changed the damage of Fire and Water moves.
+const wkFor=(S,m)=>m.ability==='megasol'&&!S.cfg.v11?'sun':wk(S);
 // Mold Breaker, Turboblaze and Teravolt ignore the target's ability.
 const ign=m=>['moldbreaker','turboblaze','teravolt'].includes(m.ability);
 // Sheer Force: moves with an added effect hit 1.3× harder and lose the effect (and Life Orb recoil).
@@ -159,7 +163,7 @@ function bySpeed(S,list){const k=list.map(p=>({p,v:(twisted(S)?-1:1)*speed(S,p),
 function applyField(S,ev,initial){const f=FIELDS[S.field];
  // Primal weather and strong winds stay while their Pokémon is on the field.
  const strong=S.weather.strong!=null&&actives(S).some(p=>STRONG[act(S,p).ability]===S.weather.k);
- if(!strong)S.weather={k:f.w,left:0};S.terrain={k:f.t,left:0};if(!initial){ev.push({k:'field',f:S.field});fieldForms(S,ev)}}
+ if(!strong)S.weather={k:f.w,left:0};S.terrain={k:f.t,left:0};if(!initial){ev.push({k:'field',f:S.field});fieldForms(S,ev,null,S.cfg.v11?undefined:'field')}}
 // With arenas following the clock, the season's arenas (and night's) come up more often: they go in the bag twice.
 const SEASON_AR={winter:[4,11],spring:[5,8],summer:[1,10],autumn:[9,12]},NIGHT_AR=[7,8];
 function nextField(S){const pool=S.cfg.pool.filter(i=>i!==S.field);if(!pool.length)return S.field;let bag=S.bag.filter(i=>pool.includes(i));if(!bag.length){bag=[...pool];if(S.cfg.clock)for(const i of[...(SEASON_AR[S.cfg.season]||[]),...(S.cfg.tod==='night'?NIGHT_AR:[])])if(pool.includes(i))bag.push(i)}
@@ -324,7 +328,7 @@ function switchIn(S,p,i,ev,lead,noStart,pass){const s=sideOf(p),sd=S.sides[s];sd
  // Heavy-Duty Boots keep every entry hazard off. A grounded Poison type still clears Toxic Spikes away in them.
  const boots=held(S,m)==='boots';
  if(boots&&!S.cfg.v9&&sd.hz.tspikes&&m.ty.includes(7)&&grounded(m,S)&&m.hp>0){sd.hz.tspikes=0;ev.push({k:'msg',s:`${N(m)} absorbed the Toxic Spikes!`,c:'x'})}
- if(!boots&&sd.hz.rocks&&chip(S,p,m.maxhp*eff(12,m.ty)/8,ev))ev.push({k:'msg',s:`Jagged shards dig into ${N(m)}!`,c:'x'});
+ if(!boots&&sd.hz.rocks&&chip(S,p,m.maxhp*(S.cfg.v11?eff(12,m.ty):effNow(S,12,m.ty))/8,ev))ev.push({k:'msg',s:`Jagged shards dig into ${N(m)}!`,c:'x'});
  if(!boots&&grounded(m,S)&&m.hp>0){if(sd.hz.spikes&&chip(S,p,m.maxhp*[0,1/8,1/6,1/4][sd.hz.spikes],ev))ev.push({k:'msg',s:`${N(m)} is hurt by the spikes!`,c:'x'});
   if(sd.hz.tspikes&&m.hp>0){if(m.ty.includes(7)){sd.hz.tspikes=0;ev.push({k:'msg',s:`${N(m)} absorbed the Toxic Spikes!`,c:'x'})}else setStatus(S,p,sd.hz.tspikes>1?'tox':'psn',ev)}
   if(sd.hz.web&&m.hp>0){ev.push({k:'msg',s:`${N(m)} is caught in a Sticky Web!`,c:'x'});const src=posOf(1-s,0);boost(S,p,{spe:-1},ev,true,live(S,src)?src:null)}}
@@ -339,7 +343,7 @@ function startAbility(S,p,ev,restart){const m=act(S,p);if(!m||m.fainted)return;c
  // Tera Shift changes Terapagos for good, and its new form has Tera Shell.
  if(m.ability==='terashift'&&spName(m)==='Terapagos'&&formChange(S,p,'Terapagos-Terastal',ev,`${N(m)} transformed with Tera Shift!`)){m.ability='terashell';m.ab=equivalent.terashell||'pk_terashell'}
  if(m.ability==='zerotohero'&&spName(m)==='Palafin-Hero'&&!m.hero){m.hero=true;say(`${N(m)} underwent a heroic transformation!`)}
- if(m.ability==='teraformzero'&&!m.zeroed&&(S.weather.k||S.terrain.k)){m.zeroed=true;S.weather={k:null,left:0};S.terrain={k:null,left:0};say(`${N(m)}'s Teraform Zero cleared the weather and terrain!`);ev.push({k:'wx',w:null});ev.push({k:'tr',t:null})}
+ if(m.ability==='teraformzero'&&!m.zeroed&&(S.weather.k||S.terrain.k)){m.zeroed=true;S.weather={k:null,left:0};S.terrain={k:null,left:0};say(`${N(m)}'s Teraform Zero cleared the weather and terrain!`);ev.push({k:'wx',w:null});ev.push({k:'tr',t:null});if(!S.cfg.v11)fieldForms(S,ev,null,'field')}
  hpForms(S,p,ev,true);
  // Imposter copies the foe opposite, and then the copied ability starts as if it were its own.
  if(m.ability==='imposter'&&!restart){const q=posOf(1-sideOf(p),S.n-1-slotOf(p));if(transformInto(m,act(S,q),ev,S,p)&&m.ability&&m.ability!=='imposter'){startAbility(S,p,ev,true);return}}
@@ -378,7 +382,7 @@ function startAbility(S,p,ev,restart){const m=act(S,p);if(!m||m.fainted)return;c
  if(m.ability==='download'){let def=0,spd=0;for(const q of all){const fo=act(S,q);def+=Math.floor(fo.st[2]*stage(fo.bo.def));spd+=Math.floor(fo.st[4]*stage(fo.bo.spd))}boost(S,p,def&&def>=spd?{spa:1}:{atk:1},ev)}
  if(m.ability==='specialorder')boost(S,p,{spa:1},ev);
  if(m.ability==='supersweetsyrup'&&!m.usedSyrup){m.usedSyrup=true;say(`A sweet scent wafts from ${N(m)}!`);for(const q of fs)if(!act(S,q).v.sub)boost(S,q,{eva:-1},ev,true,p)}
- if(m.ability==='anticipation'&&all.some(q=>act(S,q).mv.some(x=>MV[x].c!=='X'&&MV[x].t>=0&&eff(MV[x].t,m.ty)>=2||MV[x].e.ohko)))say(`${N(m)} shuddered!`);
+ if(m.ability==='anticipation'&&all.some(q=>act(S,q).mv.some(x=>MV[x].c!=='X'&&MV[x].t>=0&&(S.cfg.v11?eff(MV[x].t,m.ty):effNow(S,MV[x].t,m.ty))>=2||MV[x].e.ohko)))say(`${N(m)} shuddered!`);
  if(m.ability==='forewarn'){const top=all.flatMap(q=>act(S,q).mv.map(x=>({f:act(S,q),mv:MV[x]}))).sort((a,b)=>b.mv.p-a.mv.p)[0];if(top)say(`${N(m)} was alerted to ${N(top.f)}'s ${top.mv.n}!`)}
  if(m.ability==='frisk')for(const q of all){const fo=act(S,q);if(fo.it!=='none')say(`${N(m)} frisked ${N(fo)} and found its ${itemName(fo)}!`)}}
 // Trace keeps looking: one that found nothing to copy tries again whenever a Pokémon comes in.
@@ -666,7 +670,7 @@ function aimable(S,p,mv){const tg=mv.tg||'n';if(tg==='P')return[p,...allies(S,p,
  return positions(S).filter(q=>q!==p&&live(S,q)&&!act(S,q).cmd&&(tg==='N'||adj(S,p,q)))}
 
 // ===================== AI =====================
-function estDmg(S,as,ds,mvid,spread){const mv=MV[mvid];if(mv.c==='X')return 0;const a=act(S,as),d=act(S,ds),r=calc(S,as,ds,mv,{roll:92,spread,hit:mv.e.ma&&mv.e.multi===3?2:1});let acc=mv.a?mv.a/100:1;if(mv.e.sure&&wk(S)===mv.e.sure)acc=1;
+function estDmg(S,as,ds,mvid,spread){const mv=MV[mvid];if(mv.c==='X')return 0;const a=act(S,as),d=act(S,ds),r=calc(S,as,ds,mv,{roll:92,spread,hit:mv.e.ma&&mv.e.multi===3?2:1});let acc=mv.a?mv.a/100:1;if(mv.e.sure&&wkFor(S,a)===mv.e.sure)acc=1;
  const n=mv.e.multi;const hits=Array.isArray(n)?(a.ability==='skilllink'?n[1]:held(S,a)==='dice'?4.5:(n[0]+n[1])/2):n||1;return r.dmg*hits*acc/d.maxhp}
 function withActive(S,p,i,fn){const sd=S.sides[sideOf(p)],k=slotOf(p),old=sd.on[k];sd.on[k]=i;try{return fn()}finally{sd.on[k]=old}}
 function threat(S,fp,tp){const f=act(S,fp);if(!f||f.fainted||f.recharging)return 0;return Math.max(0,...f.mv.map(x=>SLOW_HITS.has(MV[x].key)?0:estDmg(S,fp,tp,x)))}
@@ -716,7 +720,7 @@ function aiCatch(S,p,t,mv,x){const{me,hpF,inc,fast}=x,foe=act(S,t),k=mv.key;
   case'bide':return .1;case'counter':case'mirrorcoat':case'metalburst':case'comeuppance':return 0;case'shelltrap':return .3;case'synchronoise':return foe.ty.some(y=>me.ty.includes(y))?1:0;case'burnup':return me.ty.includes(1)?1:0;case'doubleshock':return me.ty.includes(3)?1:0;
   case'hyperspacefury':return spName(me)==='Hoopa-Unbound'?1:0;case'aurawheel':return spName(me).startsWith('Morpeko')?1:0;case'finalgambit':return hpF<.5||me.hp>=foe.hp?.6:0;case'endeavor':return me.hp<foe.hp?.8:0;
   case'explosion':case'selfdestruct':case'mistyexplosion':return alive(S,sideOf(p))<2?.2:hpF<.35||inc>=hpF&&!fast?.9:.35}
- if(mv.e.ohko)return .5;if(mv.e.half)return hpF<.5?.3:.75;if(mv.e.rest)return .75;if(mv.e.crash)return .9;if(mv.e.two&&!(wk(S)==='sun'&&k.startsWith('solar')||wk(S)==='rain'&&k==='electroshot'))return foe.protect?.5:.7;return 1}
+ if(mv.e.ohko)return .5;if(mv.e.half)return hpF<.5?.3:.75;if(mv.e.rest)return .75;if(mv.e.crash)return .9;if(mv.e.two&&!(wkFor(S,me)==='sun'&&k.startsWith('solar')||wkFor(S,me)==='rain'&&k==='electroshot'))return foe.protect?.5:.7;return 1}
 // Rough worth of the status moves whose flags don't say it all: 0 = useless now, about .8 = very good.
 const AI_ST={
  rest:x=>x.me.hp<x.me.maxhp&&(x.hpF<.4||x.me.status&&x.hpF<.7)&&x.inc<.5&&x.me.mv.some(i=>['sleeptalk','snore'].includes(MV[i].key))?.8:x.hpF<.35&&x.inc<.35?.6:0,
