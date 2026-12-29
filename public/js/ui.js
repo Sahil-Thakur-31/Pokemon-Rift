@@ -232,7 +232,6 @@ if(typeof addEventListener==='function')addEventListener('resize',()=>{if(CSEL.e
 function homeV(){
  const live=B?.live,s=typeof myStats==='function'?myStats():null,pr=s?.practice,rec=[];
  if(pr&&pr.w+pr.l+pr.d)rec.push(`<span title="Against the computer">${icon('swords')}<b>${pr.w}–${pr.l}</b></span>`);
- if(s&&s.played)rec.push(`<span title="Against players nearby">${icon('friends')}<b>${s.wins}–${s.losses}</b></span>`);
  if(typeof myTitle==='function'&&myTitle())rec.unshift(`<span class="titleTag" title="Your title">${esc(titleOf(myTitle()))}</span>`);
  const real=Math.max(1,battleTeam().length),fmt=`${FMT[Math.min(cfg.fmt,real)]} · ${real}v${real} · ${{easy:'Easy',normal:'Normal',hard:'Hard'}[cfg.diff]||''}`;
  const where=live?`${esc(B.S.sides[B.me].name)} vs ${esc(B.S.sides[1-B.me].name)}`:esc(FIELDS[cfg.start].n);
