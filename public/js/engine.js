@@ -195,7 +195,7 @@ function fieldForms(S,ev,only,kind){const W=wk(S);
   if(m.ability==='iceface'&&kind!=='tr'&&n==='Eiscue-Noice'&&W==='snow'){m.busted=false;formChange(S,p,'Eiscue',ev,`${N(m)}'s Ice Face was restored!`)}
   if(m.ability==='mimicry'&&kind!=='wx'){const t={electric:3,grassy:4,misty:17,psychic:10}[S.terrain.k];const want=t!=null?[t]:[...SP[m.sp].ty];
    if(want.join()!==m.ty.join()){m.ty=want;ev.push({k:'msg',s:t!=null?`${N(m)} became the ${TY[t]} type!`:`${N(m)} returned to its original type!`,c:col(p)})}}}
- paradoxCheck(S,kind?ev:null)}
+ paradoxCheck(S,kind&&!S.entry?ev:null)}
 // Battle-only forms that change at the end of each turn or on entry.
 function hpForms(S,p,ev,entry){const m=act(S,p);if(!m||m.fainted||m.original)return;const n=spName(m),half=m.hp*2<=m.maxhp;
  if(m.ability==='zenmode'&&!entry&&n.startsWith('Darmanitan')){const galar=n.includes('Galar');
@@ -331,7 +331,7 @@ function switchIn(S,p,i,ev,lead,noStart,pass){const s=sideOf(p),sd=S.sides[s];sd
  faintCheck(S,ev,null);
  if(m.fainted||noStart)return;
  if(gasOn(S,m)&&m.ability!=='neutralizinggas')suppress(S,p,ev);
- startAbility(S,p,ev,false);entered(S,ev)}
+ entering(S);startAbility(S,p,ev,false);entered(S,ev)}
 // What an ability does when its Pokémon enters, or when it gets the ability later (restart).
 function startAbility(S,p,ev,restart){const m=act(S,p);if(!m||m.fainted)return;const say=t=>ev.push({k:'msg',s:t,c:col(p)});const fs=foes(S,p),all=foes(S,p,false);
  if(m.ability==='neutralizinggas'&&!m.original){say('Neutralizing gas filled the area!');for(const q of actives(S))if(q!==p)suppress(S,q,ev);return}
@@ -386,7 +386,10 @@ function traceNow(S,p,ev){const m=act(S,p),opts=foes(S,p).map(q=>act(S,q)).filte
  const fo=opts[ri(S,opts.length)];m.abBackup??={ab:m.ab,ability:m.ability};m.ability=fo.ability;m.ab=fo.ab;ev.push({k:'msg',s:`${N(m)} traced ${N(fo)}'s ${ABILITY(fo.ability)}!`,c:col(p)});return true}
 function pastelVeil(S,p,ev){const m=act(S,p);if(m?.ability!=='pastelveil')return;for(const x of [m,...allies(S,p).map(q=>act(S,q))])if(['psn','tox'].includes(x.status)){x.status=null;x.tox=0;ev.push({k:'msg',s:`${N(m)}'s Pastel Veil cured ${N(x)}'s poison!`,c:col(p)});ev.push({k:'status',s:posOfMon(S,x),st:null,name:N(x)})}}
 // Checks that run whenever someone has come in: Trace looking again, Pastel Veil, and berries that were held back.
-function entered(S,ev){for(const p of bySpeed(S,actives(S))){const m=act(S,p);if(!m||m.fainted)continue;if(m.ability==='trace'&&traceNow(S,p,ev))startAbility(S,p,ev,true);pastelVeil(S,p,ev);itemReady(S,p,ev)}paradoxCheck(S,ev)}
+// Booster Energy waits until every entry ability has had its turn (S.entry), so it isn't used up just before Drought brings the sun.
+// v10: battles saved by older versions used it straight away.
+function entering(S){if(!S.cfg.v10)S.entry=1}
+function entered(S,ev){for(const p of bySpeed(S,actives(S))){const m=act(S,p);if(!m||m.fainted)continue;if(m.ability==='trace'&&traceNow(S,p,ev))startAbility(S,p,ev,true);pastelVeil(S,p,ev);itemReady(S,p,ev)}delete S.entry;paradoxCheck(S,ev)}
 // Commander: Tatsugiri hides inside a partner Dondozo, which gets +2 to every stat (double battles only).
 function commander(S,ev){if(S.n!==2)return;for(const p of actives(S)){const m=act(S,p);if(m.ability!=='commander'||!spName(m).startsWith('Tatsugiri')||m.cmd)continue;
  const q=allies(S,p).find(q=>spName(act(S,q)).startsWith('Dondozo')&&!act(S,q).commanded);if(q==null)continue;const d=act(S,q);
@@ -490,7 +493,7 @@ function step(S,acts){const ev=[];S.d++;const A=[0,1].map(s=>cleanSide(S,s,acts[
   const o=bySpeed(S,ps);for(const p of ps)S.sides[sideOf(p)].on[slotOf(p)]=-1;
   for(const p of o)switchIn(S,p,A[sideOf(p)][slotOf(p)].to,ev,true,true);
   for(const p of bySpeed(S,actives(S))){if(gasOn(S,act(S,p))&&act(S,p).ability!=='neutralizinggas')suppress(S,p,ev)}
-  for(const p of bySpeed(S,actives(S)))startAbility(S,p,ev,false);
+  entering(S);for(const p of bySpeed(S,actives(S)))startAbility(S,p,ev,false);
   entered(S,ev);return post(S,ev)}
  if(S.phase==='replace'&&S.wait)return resume(S,A,ev);
  if(S.phase==='replace'){const ps=[];for(const s of[0,1])A[s].forEach((a,k)=>{if(a.k==='switch')ps.push(posOf(s,k))});
@@ -499,7 +502,7 @@ function step(S,acts){const ev=[];S.d++;const A=[0,1].map(s=>cleanSide(S,s,acts[
   for(const p of go)S.sides[sideOf(p)].on[slotOf(p)]=to.get(p);const o=bySpeed(S,go);for(const p of go)S.sides[sideOf(p)].on[slotOf(p)]=-1;
   for(const p of o)switchIn(S,p,to.get(p),ev,false,true);
   for(const p of o)if(live(S,p)&&gasOn(S,act(S,p))&&act(S,p).ability!=='neutralizinggas')suppress(S,p,ev);
-  for(const p of o)if(live(S,p))startAbility(S,p,ev,false);
+  entering(S);for(const p of o)if(live(S,p))startAbility(S,p,ev,false);
   entered(S,ev);
   for(const p of actives(S))act(S,p).exit=false;return post(S,ev)}
  // full turn

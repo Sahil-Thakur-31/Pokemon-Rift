@@ -34,10 +34,19 @@ function soloStory(evs){const S=B.S,V={on:S.sides.map(x=>x.on.map(()=>-1)),hp:[{
 
 // ---------- keeping the battle ----------
 const soloMem=()=>{const x=ls.get('solo',null);return x&&typeof x==='object'&&x.bid&&SOLO.includes(x.k)&&Array.isArray(x.rec?.acts)?x:null};
-function soloKeep(){if(!B?.solo||!B.live||!B.rec)return;ls.set('solo',{...B.solo,rec:B.rec});soloBeat()}
+function soloKeep(){if(!B?.solo||!B.live||!B.rec||soloAway())return;ls.set('solo',{...B.solo,rec:B.rec});soloBeat()}
 // Two open tabs share what is saved, so the open one keeps a pulse and its own mark; another tab leaves that battle alone.
-function soloBeat(){if(!B?.solo||!B.live)return;ls.set('soloAt',Date.now());try{sessionStorage.setItem('ca6_solo',String(B.solo.bid))}catch{}}
-function soloStart(o){const k=o.mode?.k||'std';if(!B.rec||!SOLO.includes(k)||B.S.phase==='over')return;B.solo={bid:o.bid||Date.now(),k,...(o.mode?.id!=null?{id:o.mode.id}:{}),...(o.mode?.p?{p:o.mode.p}:{})};soloKeep()}
+// A tab the browser put to sleep has no pulse. If another tab then opens its battle, the battle belongs to that one (soloBy).
+const soloAway=()=>{const r=ls.get('soloBy',null);return!!B?.solo&&!!r&&r.bid===B.solo.bid&&r.tab!==tabId};
+function soloMoved(){if(!B?.live||!soloAway())return;B=null;view='home';render();modal('<h3>Battle moved</h3><p>You opened this battle in another tab or window. Carry on there.</p><button id="mclose">OK</button>')}
+function soloBeat(){if(!B?.solo||!B.live)return;if(soloAway())return soloMoved();
+ if(B.rec&&!ls.get('solo',null))ls.set('solo',{...B.solo,rec:B.rec}); // another tab's battle was saved here and has ended
+ ls.set('soloAt',Date.now());try{sessionStorage.setItem('ca6_solo',String(B.solo.bid))}catch{}}
+// A battle against the computer that waits while a Wi-Fi battle goes first: it is live again as soon as nothing else is being played.
+let soloHeld=false;
+function soloHold(){if(B?.solo&&B.live){soloKeep();B=null}soloHeld=!!soloMem()}
+function soloBack(){if(!soloHeld||B?.live||NET.game&&!NET.game.started)return false;soloHeld=false;return soloResume()}
+function soloStart(o){const k=o.mode?.k||'std';if(!B.rec||!SOLO.includes(k)||B.S.phase==='over')return;B.solo={bid:o.bid||Date.now(),k,...(o.mode?.id!=null?{id:o.mode.id}:{}),...(o.mode?.p?{p:o.mode.p}:{})};ls.set('soloBy',{bid:B.solo.bid,tab:tabId});soloKeep()}
 function soloDrop(){if(B?.solo&&ls.get('solo',null)?.bid===B.solo.bid)ls.set('solo',null)}
 // At start-up: the battle that was going when the app closed is live again, and Home shows it. One that had just ended is counted.
 function soloResume(){const x=soloMem();if(!x||B?.live)return false;

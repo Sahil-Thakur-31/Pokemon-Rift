@@ -182,7 +182,7 @@ async function main(){
    two[0][0].cupPlay();two[1][0].cupPlay();await until('cup battle',()=>h[0].state()?.online&&g[0].state()?.online);await playTo(h[0],g[0],3);if(g[0].state().S.phase==='over'){for(const [x] of all)x.kill();continue}
    const before=shot(h[0]),cup=h[0];h[0].kill();await gone(g[0]);const back=launch(h[1]);back.setCfg({speed:.15});assert.ok(back.savedBattle());await until('knows the cup',()=>back.cupMine()&&back.cupMatch(back.cupMine()));back.cupPlay();await until('back in the match',()=>back.state()?.online);assert.equal(shot(back),before);
    await playTo(back,g[0]);same(back,g[0],'cup match after a restart');for(const x of [back,g[0],...all.map(([x])=>x).filter(x=>x!==cup&&x!==g[0])])x.kill()}
-  const s=store();let x=launch(s);x.ls.set('cupJoin',{id:'QQQQQ',at:Date.now()});x.ls.set('cupRes',[['QQQQQ',0,0,1],['OTHER',0,0,1]]);x.kill();x=launch(s);assert.deepEqual(x.CUP.res,[['QQQQQ',0,0,1]]);x.kill()}
+  const s=store();let x=launch(s);x.ls.set('cupOwn',{[x.PEER]:{at:Date.now(),join:{id:'QQQQQ',at:Date.now()},res:[['QQQQQ',0,0,1],['OTHER',0,0,1]]}});x.kill();x=launch(s);assert.deepEqual(x.CUP.res,[['QQQQQ',0,0,1]]);x.kill()}
  // What a hostile or odd phone on the Wi-Fi can do: nothing to the players already there.
  if(part('hostile')){const {a,b}=await pair(1);await playTo(a,b,2);const send=(from,o)=>a.link.deliver(from,JSON.stringify({r:'rift1',t:'s',...o})),game=a.NET.game.g.peers().find(p=>!p.isMe).presence,room='ca6-'+a.NET.game.code.toLowerCase();
   // Speaking for the opponent: a forfeit, a claimed win, a huge counter, goodbye.

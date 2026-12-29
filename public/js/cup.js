@@ -2,20 +2,25 @@
 // Everything travels in the nearby list's shared state: the host shares the cup (players, rounds, winners), players share
 // that they joined (cj) and their match results (cr). Matches are ordinary Wi-Fi battles in a room named after the match.
 // Anyone nearby can watch a match live. The winner keeps a trophy on their profile.
-const CUP={id:null,view:null,host:null,res:[],asked:'',seen:'',lost:0,sig:'',seenAt:0,left:new Set([ls.get('cupLeft',[])].flat().filter(x=>typeof x==='string'))};
+// What this phone (or, in a browser, this tab) keeps about its cup: each tab is a player of its own, so each has its own entry.
+const cupOwn={all(){const x=ls.get('cupOwn',null);return x&&typeof x==='object'&&!Array.isArray(x)?x:{}},get(k){return this.all()[PEER]?.[k]??null},
+ set(k,v){const a=this.all();for(const p of Object.keys(a))if(p!==PEER&&!(Date.now()-(+a[p]?.at||0)<12*3600e3))delete a[p];a[PEER]={...a[PEER],[k]:v,at:Date.now()};ls.set('cupOwn',a)}};
+const CUP={id:null,view:null,host:null,res:[],asked:'',seen:'',lost:0,sig:'',seenAt:0,left:new Set()};
 const myTrophies=()=>{const t=ls.get('trophies',[]);return Array.isArray(t)?t:[]};
 // The cup a phone hosts is kept on the device, so the host's app closing (Android does that to apps in the background) doesn't end it.
-// It is marked with the host's id, so only that phone (or browser tab) picks it up again.
-const cupSS={get:()=>ls.get('cupHost',null),set:v=>ls.set('cupHost',v&&{...v,hp:PEER,sv:Date.now()})};
+const cupSS={get:()=>cupOwn.get('host'),set:v=>cupOwn.set('host',v&&{...v,sv:Date.now()})};
 function cupHostSave(){cupSS.set(CUP.host);lobbyPresence()}
-function cupRestore(){if(CUP.rs)return;CUP.rs=1;const h=cupSS.get();if(!CUP.host&&!CUP.id&&h&&typeof h==='object'&&h.id&&h.hp===PEER&&h.st!=='done'&&Date.now()-(h.sv||h.at||0)<6*3600e3){const{hp,sv,...c}=h;CUP.host=c;CUP.id=c.id}}
+// Picks up what was kept, once, before the first word goes out to the players nearby.
+function cupRestore(){if(CUP.rs)return;CUP.rs=1;for(const x of[cupOwn.get('left')].flat())if(typeof x==='string')CUP.left.add(x);const h=cupSS.get();if(!CUP.host&&!CUP.id&&h&&typeof h==='object'&&h.id&&h.st!=='done'&&Date.now()-(h.sv||h.at||0)<6*3600e3){const{sv,...c}=h;CUP.host=c;CUP.id=c.id}
+ const j=cupOwn.get('join');if(!CUP.id&&j&&typeof j.id==='string'&&/^[A-Z0-9]{4,8}$/.test(j.id)&&Date.now()-(+j.at||0)<6*3600e3){CUP.id=j.id;CUP.seenAt=Date.now();cupResBack()}}
 // The cup a player joined is kept on the device, so a restart of the app doesn't drop them out of it.
-const cupJoinedSave=()=>ls.set('cupJoin',CUP.id&&!CUP.host?{id:CUP.id,at:Date.now()}:null);
-(()=>{const j=ls.get('cupJoin',null);if(!CUP.id&&j&&typeof j.id==='string'&&/^[A-Z0-9]{4,8}$/.test(j.id)&&Date.now()-(+j.at||0)<6*3600e3){CUP.id=j.id;CUP.seenAt=Date.now();cupResBack()}})();
+const cupJoinedSave=()=>cupOwn.set('join',CUP.id&&!CUP.host?{id:CUP.id,at:Date.now()}:null);
 // The results this player reported, for a host that hasn't heard them yet.
-function cupResBack(){const l=ls.get('cupRes',[]);CUP.res=Array.isArray(l)?l.filter(x=>Array.isArray(x)&&x[0]===CUP.id).slice(-6):[]}
-function cupDrop(msg){CUP.id=null;CUP.res=[];CUP.asked='';cupJoinedSave();lobbyPresence();if(msg&&view==='more'&&MORE.page==='cup')modal(`<h3>${icon('cup')} Rift Cup</h3><p>${esc(msg)}</p><button id="mclose">OK</button>`)}
-function cupPresence(){const o={cup:null,cj:null,cr:null};if(CUP.host)o.cup=CUP.host;else if(CUP.id)o.cj=CUP.id;if(CUP.res.length)o.cr=CUP.res.slice(-6);return o}
+function cupResBack(){const l=cupOwn.get('res');CUP.res=Array.isArray(l)?l.filter(x=>Array.isArray(x)&&x[0]===CUP.id).slice(-6):[]}
+function cupDrop(msg){CUP.id=null;CUP.asked='';cupJoinedSave();lobbyPresence();if(msg&&view==='more'&&MORE.page==='cup')modal(`<h3>${icon('cup')} Rift Cup</h3><p>${esc(msg)}</p><button id="mclose">OK</button>`)}
+// cx: the cups this player chose to leave. Only that (or being in another cup) counts as giving up a match; a phone that was away
+// for a while and doesn't name its cup yet does not.
+function cupPresence(){cupRestore();const o={cup:null,cj:null,cr:null,cx:CUP.left.size?[...CUP.left].slice(-3):null};if(CUP.host)o.cup=CUP.host;else if(CUP.id)o.cj=CUP.id;if(CUP.res.length)o.cr=CUP.res.slice(-6);return o}
 // Cups the nearby players host, checked before use.
 function cupsNearby(){const out=[];for(const p of NET.peers||[])try{const c=p.presence?.cup;if(p.isMe||!c||typeof c!=='object'||typeof c.id!=='string'||!/^[A-Z0-9]{4,8}$/.test(c.id))continue;
  if(!Array.isArray(c.pl)||!Array.isArray(c.rd)||!['open','run','done'].includes(c.st))continue;
@@ -39,7 +44,7 @@ function cupHostTick(){const c=CUP.host;if(!c)return;let ch=false;const peers=(N
  if(c.st==='open'){for(const p of peers)if(p.presence?.cj===c.id&&!c.pl.some(x=>x[0]===p.peer)&&c.pl.length<c.n){c.pl.push([p.peer,String(p.presence.nm||'Trainer').slice(0,20)]);ch=true}
   const keep=c.pl.filter((x,i)=>i===0||x[0]===PEER||peers.some(p=>p.peer===x[0]&&p.presence?.cj===c.id));if(keep.length!==c.pl.length){c.pl=keep;ch=true}}
  if(c.st==='run'){
-  const quit=i=>i>=0&&c.pl[i]&&c.pl[i][0]!==PEER&&peers.some(p=>p.peer===c.pl[i][0]&&typeof p.presence?.nm==='string'&&p.presence.cj!==c.id);
+  const quit=i=>i>=0&&c.pl[i]&&c.pl[i][0]!==PEER&&peers.some(p=>{const q=p.presence;return p.peer===c.pl[i][0]&&!!q&&q.cj!==c.id&&(typeof q.cj==='string'||typeof q.cup?.id==='string'||Array.isArray(q.cx)&&q.cx.includes(c.id))});
   c.rd.forEach(rd=>rd.forEach(mt=>{if(mt[2]!=null||mt[0]==null||mt[1]==null||mt[0]<0||mt[1]<0)return;const a=quit(mt[0]),b=quit(mt[1]);if(a!==b){mt[2]=a?mt[1]:mt[0];ch=true}}));
   const all=[...CUP.res.map(x=>[PEER,x]),...peers.flatMap(p=>Array.isArray(p.presence?.cr)?p.presence.cr.map(x=>[p.peer,x]):[])];
   for(const[from,x]of all){if(!Array.isArray(x)||x[0]!==c.id)continue;const[,r,m,w]=x,mt=c.rd[+r]?.[+m];
@@ -49,22 +54,23 @@ function cupHostTick(){const c=CUP.host;if(!c)return;let ch=false;const peers=(N
 function cupAward(r,m){const c=CUP.host,mt=c?.rd[r]?.[m];if(!mt||mt[2]!=null||mt[0]==null||mt[1]==null)return;
  modal(`<h3>Who goes through?</h3><p>Use this when a player left or can’t play.</p><div class="teamListTools">${[mt[0],mt[1]].map(i=>`<button type="button" data-aw="${i}">${esc(c.pl[i][1])}</button>`).join('')}<button type="button" id="mclose">Cancel</button></div>`,
   ()=>document.querySelectorAll('[data-aw]').forEach(b=>b.onclick=()=>{if(mt[2]!=null){closeModal();render();return}mt[2]=+b.dataset.aw;cupAdvance(c);cupHostSave();closeModal();render()}))}
-function cupEnd(){if(!CUP.host&&!CUP.id){CUP.view=null;render();return}const run=cupMine()?.st==='run';askYesNo(CUP.host?'Close this cup?':'Leave this cup?',CUP.host?'The bracket ends for everyone.':run?'You drop out and your opponent goes through.':'You can join another cup afterwards.',CUP.host?'Close cup':'Leave','danger').then(y=>{if(!y)return;if(CUP.id){CUP.left.add(CUP.id);ls.set('cupLeft',[...CUP.left].slice(-10))}CUP.host=null;CUP.id=null;CUP.res=[];cupSS.set(null);cupJoinedSave();if(NET.game?.cup&&!B?.live)leaveGame();lobbyPresence();render()})}
+function cupEnd(){if(!CUP.host&&!CUP.id){CUP.view=null;render();return}const run=cupMine()?.st==='run';askYesNo(CUP.host?'Close this cup?':'Leave this cup?',CUP.host?'The bracket ends for everyone.':run?'You drop out and your opponent goes through.':'You can join another cup afterwards.',CUP.host?'Close cup':'Leave','danger').then(y=>{if(!y)return;if(CUP.id){CUP.left.add(CUP.id);cupOwn.set('left',[...CUP.left].slice(-10))}CUP.host=null;CUP.id=null;CUP.res=[];cupSS.set(null);cupJoinedSave();if(NET.game?.cup&&!B?.live)leaveGame();lobbyPresence();render()})}
 // ---------- playing ----------
-function cupJoin(id){if(CUP.id){modal('<h3>Already in a cup</h3><p>Leave the cup you’re in first.</p><button id="mclose">OK</button>');return}CUP.id=id;CUP.view=null;CUP.res=[];CUP.seenAt=Date.now();cupJoinedSave();lobbyPresence();render()}
+function cupJoin(id){if(CUP.id){modal('<h3>Already in a cup</h3><p>Leave the cup you’re in first.</p><button id="mclose">OK</button>');return}CUP.id=id;CUP.view=null;CUP.res=[];CUP.st='open';CUP.seenAt=Date.now();if(CUP.left.delete(id))cupOwn.set('left',[...CUP.left]);cupJoinedSave();lobbyPresence();render()}
 // A drawn match is played again in a new room (both players count the same draws).
-const cupCode=(c,r,m)=>{const d=(CUP.draws??=ls.get('cupDraws',{}))[`${c.id}-${r}-${m}`]|0;return `C${c.id}${r}${m}${d?String.fromCharCode(96+Math.min(d,26)):''}`};
+const cupCode=(c,r,m)=>{const d=(CUP.draws??=cupOwn.get('draws')||{})[`${c.id}-${r}-${m}`]|0;return `C${c.id}${r}${m}${d?String.fromCharCode(96+Math.min(d,26)):''}`};
 function cupMatch(c){const me=cupMe(c);if(me<0||c.st!=='run')return null;for(let r=0;r<c.rd.length;r++){const m=c.rd[r].findIndex(x=>x[2]==null&&x[0]!=null&&x[1]!=null&&x[0]>=0&&x[1]>=0&&(x[0]===me||x[1]===me));if(m>=0)return{r,m,a:c.rd[r][m][0],b:c.rd[r][m][1],me}}return null}
 function cupPlay(){const c=cupMine(),x=c&&cupMatch(c);if(!x)return;if(B?.live){modal('<h3>Battle in progress</h3><p>Finish your battle first.</p><button id="mclose">OK</button>');return}
  const code=cupCode(c,x.r,x.m);if(NET.game?.code===code)return;const host=x.a===x.me;
  Promise.resolve(joinGame(code,host,{cfg:c.cfg,draft:!!c.cfg?.draft,ban:c.ban||[],cup:{id:c.id,r:x.r,m:x.m,me:x.me,op:host?x.b:x.a}})).then(()=>{if(c.cfg?.draft||B?.live||view==='battle')return;if(view==='more'&&MORE.page==='cup'){CUP.sig='';render()}else openMode('cup')})}
 function cupResult(G,S){const k=G.cup,me=G.host?0:1;if(!k||S.winner==null)return;
- if(S.winner<0){const key=`${k.id}-${k.r}-${k.m}`;CUP.draws??=ls.get('cupDraws',{});CUP.draws[key]=(CUP.draws[key]|0)+1;ls.set('cupDraws',Object.fromEntries(Object.entries(CUP.draws).slice(-40)));CUP.asked=null;CUP.drew=key;return}const w=S.winner===me?k.me:k.op;G.win=S.winner;G.ff=S.forfeit??null;CUP.res=[...CUP.res.filter(x=>!(x[1]===k.r&&x[2]===k.m)),[k.id,k.r,k.m,w]].slice(-6);ls.set('cupRes',CUP.res);CUP.last=G;if(CUP.host)cupHostTick()}
+ if(S.winner<0){const key=`${k.id}-${k.r}-${k.m}`;CUP.draws??=cupOwn.get('draws')||{};CUP.draws[key]=(CUP.draws[key]|0)+1;cupOwn.set('draws',Object.fromEntries(Object.entries(CUP.draws).slice(-40)));CUP.asked=null;CUP.drew=key;return}const w=S.winner===me?k.me:k.op;G.win=S.winner;G.ff=S.forfeit??null;CUP.res=[...CUP.res.filter(x=>!(x[1]===k.r&&x[2]===k.m)),[k.id,k.r,k.m,w]].slice(-6);cupOwn.set('res',CUP.res);CUP.last=G;if(CUP.host)cupHostTick()}
 // Called with the nearby list: the host updates the bracket; players hear about their next match and the final.
 function cupLobby(){cupRestore();if(CUP.host)cupHostTick();const c=cupMine();
- // A joined cup that hasn't been seen for 25 s has ended (its host closed it or left).
- if(!c){if(CUP.id&&!CUP.host&&NET.status!=='off'&&Date.now()-(CUP.seenAt||0)>25e3)cupDrop('The cup ended: its host closed it or left the Wi-Fi.');cupRefresh();return}
- CUP.seenAt=Date.now();if(!CUP.host&&!CUP.id&&c.st==='run'&&cupMe(c)>=0&&!CUP.left.has(c.id)){CUP.id=c.id;cupJoinedSave();lobbyPresence()}
+ // A joined cup that hasn't been seen for 25 s is let go (its host closed it or left). One already being played is picked up again below
+ // when its host comes back.
+ if(!c){if(CUP.id&&!CUP.host&&NET.status!=='off'&&Date.now()-(CUP.seenAt||0)>25e3)cupDrop(CUP.st==='run'?'The host closed the game or left the Wi-Fi. If they come back, you’re still in the cup.':'The cup ended: its host closed it or left the Wi-Fi.');cupRefresh();return}
+ CUP.seenAt=Date.now();CUP.st=c.st;if(!CUP.host&&!CUP.id&&c.st==='run'&&cupMe(c)>=0&&!CUP.left.has(c.id)){CUP.id=c.id;cupResBack();cupJoinedSave();lobbyPresence()}
  if(!CUP.host&&CUP.id===c.id&&cupMe(c)<0){if(c.st!=='open'){cupDrop('That cup started without you.');cupRefresh();return}if(c.pl.length>=c.n){cupDrop('That cup is full.');cupRefresh();return}}
  const x=cupMatch(c),key=x?`${c.id}-${x.r}-${x.m}`:'';
  if(x&&CUP.asked!==key&&!B?.live&&(!NET.game||NET.game.started&&NET.game.code!==cupCode(c,x.r,x.m))&&view!=='result'){CUP.asked=key;const op=c.pl[x.me===x.a?x.b:x.a]?.[1]||'your opponent',drew=CUP.drew===key;

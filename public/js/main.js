@@ -6,7 +6,7 @@ textApply();bdgCheck(true);
 startNet();
 // lead in online: S.phase lead uses act -1, legalSwitches excludes act; fine since act=-1
 // A battle against the computer that was cut short by closing the app is live again (a Wi-Fi battle goes first).
-if(!savedBattle())soloResume();
+if(savedBattle())soloHold();else soloResume();
 render();
 // The boot screen (name, version, credit). The scripts block the first paint, so the overlay has not been
 // drawn yet at this point; fading it synchronously now would hide it before the WebView ever shows it.
@@ -24,7 +24,7 @@ if(guideDue())setTimeout(()=>{if(!$('#modal').classList.contains('on')&&view==='
 setInterval(()=>{if(B?.online&&B.live&&NET.game?.rec)keepBattle(NET.game);else soloBeat()},4000);
 // The clock for an opponent who left or doesn't choose.
 setInterval(turnTick,1000);
-addEventListener('storage',e=>{if(e.key==='ca6_online')battleMoved()});
+addEventListener('storage',e=>{if(e.key==='ca6_online')battleMoved();else if(e.key==='ca6_soloBy')soloMoved()});
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&window.self===window.top&&!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()))navigator.serviceWorker.register('sw.js').catch(()=>{});
 // Home keeps its clock-based lines fresh (the daily puzzle's countdown, "x min ago", cups nearby): on returning to the app and once a minute.
 {const homeTick=()=>{if(!document.hidden&&view==='home'&&!$('#modal')?.classList.contains('on')&&!CSEL.el&&!document.activeElement?.matches?.('input,textarea'))render()};

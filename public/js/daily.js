@@ -55,7 +55,7 @@ function dailyPlay(sv){sv=sv?.rec?sv:null;if(B?.live&&B.mode?.k==='daily'){view=
    end:S=>{const r=dGet(),t=r.days[p.d]||{ok:0,n:1};if(t.ok)return;if(S.winner===0){t.ok=1;t.t=Date.now()}r.days[p.d]=t;dKeep(r);
     if(typeof lobbyPresence==='function')lobbyPresence()},
    endHTML:S=>{const t=dGet().days[p.d];return `<p class="dlyEnd">${icon('puzzle')}${S.winner===0?`Solved${t?.n>1?` in ${t.n} tries`:' first try'}! Streak: ${dStreak()} day${dStreak()===1?'':'s'}.`:S.sides[0].team.every(m=>m.fainted)?'Your team fell. Read the Keeper’s moves and try another line.':`Out of turns: the Keeper still had ${S.sides[1].team.filter(m=>!m.fainted).map(m=>esc(m.name)).join(' and ')} standing.`}</p>`},
-   again:()=>dailyPlay()}})}
+   again:()=>{DLY.p??=p;dailyPlay()}}})}
 const DLY={p:null,busy:false};
 function dMon(m,mine){const pct=Math.max(1,Math.round(m.hp/m.maxhp*100));return `<div class="dlyMon" data-info="s:${m.sp}"><span class="dlyPic">${sprite(m,true)}</span><div class="dlyInfo"><b>${esc(m.name)}</b><span class="chips">${m.ty.map(t=>tchip(t)).join('')}</span>
  <span class="dlyHp"><i style="width:${pct}%" class="${pct<25?'red':pct<50?'yel':''}"></i></span><small>${pct}% · ${esc(AB[m.ability&&AB['pk_'+m.ability]?'pk_'+m.ability:m.ab]?.[0]||'')}${m.it&&m.it!=='none'?' · '+esc(IT[m.it]?.[0]||''):''}</small>

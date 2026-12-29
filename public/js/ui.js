@@ -40,7 +40,7 @@ function go(v,back=false){
  // Tapping More while in one of its tools goes back to the tiles.
  if(!back&&v==='more'&&view==='more'&&MORE.page){moreOpen(null);return}
  if(!back&&v!==view)navPush();
- view=v;render();const a=$('#app');a.classList.remove('enter');void a.offsetWidth;a.classList.add('enter');window.scrollTo(0,0)
+ view=v;if(v==='home')soloBack();render();const a=$('#app');a.classList.remove('enter');void a.offsetWidth;a.classList.add('enter');window.scrollTo(0,0)
 }
 function navOn(){const v=view==='more'&&typeof MORE_MODES!=='undefined'&&MORE_MODES[MORE.page]&&!(MORE_TOOLS.has(MORE.page)&&NAV.at(-1)?.v==='more')?(typeof modeBackTo==='function'?modeBackTo():'home'):view;document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===v))}
 
@@ -381,7 +381,7 @@ function pickMove(index){
 function teamV(){
  const b=team[sel],sp=SP[b.sp],st=calcStats(b,cfg.lvl);
  const opt=(arr,val)=>arr.map(([k,n])=>`<option value="${k}" ${k===val?'selected':''}>${esc(n)}</option>`).join('');
- const nature=Object.entries(NATURES).map(([name,[a,b]])=>[name,name+(a===b?' · Neutral':' · +'+SN[a]+' / −'+SN[b])]);
+ const nature=Object.entries(NATURES).map(([name,[a,b]])=>[name,name+(a===b?' · Neutral':' +'+SN[a]+' −'+SN[b])]);
  return `<div class="sectionHead topHead"><h2>Team builder</h2><div class="row">
  <button id="tUndo" class="iconBtn" aria-label="Undo" title="Undo" ${teamHist.length?'':'disabled'}>${icon('undo')}</button><button id="tReset" class="iconBtn" aria-label="Default team" title="Default team">${icon('ball')}</button><button id="tRand" class="iconBtn" aria-label="Random team" title="Random team">${icon('dice')}</button></div></div>
  ${teamBarV()}
@@ -1012,6 +1012,7 @@ function startAI(){if(B?.live){view='battle';render();return}if(cfg.ban.length&&
 // for rivals, Rift Run, the daily puzzle and the rest).
 // A battle already going is finished first: the player chooses to forfeit it or go back to it.
 function startBattle(o={}){
+ if(!o.quiet)soloBack();
  if(B?.live){askYesNo('Battle in progress',`Forfeit the battle you are in and start this one? ${quitText()}`,'Forfeit and start','danger').then(ok=>{if(!ok)return;if(B?.live){forfeit(B.me);battleDone()}if(o.mode?.ok&&!o.mode.ok())return;startBattle(o)});return}
  // A Wi-Fi challenge waiting for an answer: cancel it first, or the two battles would collide.
  if(NET.game&&!NET.game.started){askYesNo('Challenge waiting','Cancel your Wi-Fi challenge and battle the computer instead?','Cancel challenge').then(ok=>{if(!ok)return;leaveGame().then(()=>startBattle(o))});return}
@@ -1024,7 +1025,7 @@ function startBattle(o={}){
  syncView();if(o.evs)soloStory(o.evs);if(typeof soloStart==='function')soloStart(o);
  // Closed right after its last blow: it counts now.
  if(o.rec&&S.phase==='over'){B.live=false;battleDone()}else aiPrep();
- if(o.quiet)return;view='battle';render();drawAll();if(!o.state)versus();
+ if(o.quiet){lobbyPresence();return}view='battle';render();drawAll();if(!o.state)versus();
  if(typeof lobbyPresence==='function')lobbyPresence();feed(o.intro||`Welcome to Pokémon Rift! ${names[0]} versus ${names[1]}, ${FMT[S.n]} battle, ${S.sides[0].team.length} on ${S.sides[1].team.length}, level ${S.cfg.lvl}!`,'t');controls();
  B.mode?.start?.()}
 function aiPrep(){const S=B.S,o=1-B.me,b=B,d=S.d;B.pending=S.need[o]?(B.mode?.ai||aiChoose)(S,o):{k:'pass'};B.sent=false;
@@ -1033,7 +1034,7 @@ function aiPrep(){const S=B.S,o=1-B.me,b=B,d=S.d;B.pending=S.need[o]?(B.mode?.ai
  const think=()=>{if(B!==b||!b.live||b.sent||S.d!==d||!b.pending)return;try{b.pending=aiThink(S,o)}catch(e){console.error('rival',e)}};if(S.cfg.reveal)think();else setTimeout(think,60)}
 async function submit(a){const S=B.S;if(B.busy||B.sent)return;
  if(B.online){B.sent=true;controls();B.net.send(S.d,a);const G=NET.game,op=G&&G.g.peers().find(p=>p.peer===G.peer);tryAdvance(op?.presence?.acts||{});return}
- const acts=[null,null];acts[B.me]=S.need[B.me]?a:{k:'pass'};acts[1-B.me]=B.pending;B.pending=null;B.sent=true;if(B.rec)B.rec.acts.push(JSON.parse(JSON.stringify(acts)));const ev=playStep(S,acts);B.sent=false;if(B.solo)soloKeep();B.mode?.step?.(S);await play(ev);afterStep()}
+ const acts=[null,null];acts[B.me]=S.need[B.me]?a:{k:'pass'};acts[1-B.me]=B.pending;B.pending=null;B.sent=true;if(B.rec)B.rec.acts.push(JSON.parse(JSON.stringify(acts)));const ev=playStep(S,acts);B.sent=false;if(B.solo)soloKeep();B.mode?.step?.(S);const b=B;await play(ev);if(B===b)afterStep()}
 function afterStep(){const S=B.S;B.mode?.after?.(S);if(S.phase==='over'){B.live=false;battleDone();drawAll();return controls()}
  if(B.ai){aiPrep();if(!S.need[B.me]){submit({k:'pass'});return}}controls()}
 
@@ -1150,7 +1151,7 @@ function resultV(){const S=B.S,me=B.me,op=1-me,played=S.turn>1;const all=[];S.si
  <h1>${draw?'A draw!':won?'You win!':esc(S.sides[S.winner].name)+' wins'}</h1>${B.mode?.endHTML?B.mode.endHTML(S):''}
  <div class="rhScore"><div class="rhSide you"><span class="rhWho">You</span><b>${alive(S,me)}</b>${strip(me)}</div><i>–</i><div class="rhSide foe"><span class="rhWho">${esc(S.sides[op].name)}</span><b>${alive(S,op)}</b>${strip(op)}</div><small class="rhNote">Pokémon left standing</small></div></div>
  ${mvpMon&&mvpMon.m.sx.out?`<div class="mvp" style="--type:${TC[mvpMon.m.ty[0]]}"><div class="mvpArt">${sprite(mvpMon.m,false)}</div><span class="mvpTag">★ ${mvpMon.s===me?'':esc(S.sides[mvpMon.s].name)+"'s "}MVP</span><b>${esc(mvpMon.m.name)}</b><small>${mvpMon.m.sx.ko} KO${mvpMon.m.sx.ko===1?'':'s'} · ${dP(mvpMon.m)}% damage</small></div>`:''}
- <div class="row resultBtns"><button class="pri" id="again">${icon(B.online?(NET.game?.cup?'cup':'friends'):'play')}${B.online?(NET.game?.cup?'Back to cup':'Back to friends'):esc(B.mode?.againLabel||'New battle')}</button>${resultSecond()}${(B.rec||B.online&&NET.game?.rec)&&played?`<button type="button" id="rpOpen" class="iconBtn" aria-label="Watch replay" title="Watch replay">${icon('eye')}</button>`:''}</div></div>
+ <div class="row resultBtns"><button class="pri" id="again">${icon(B.online?(NET.game?.cup?'cup':'friends'):'play')}${B.online?(NET.game?.cup?'Back to cup':'Back to friends'):esc(B.mode?.againLabel||'New battle')}</button>${resultSecond()}${(B.rec?.teams||B.online&&NET.game?.rec)&&played?`<button type="button" id="rpOpen" class="iconBtn" aria-label="Watch replay" title="Watch replay">${icon('eye')}</button>`:''}</div></div>
  ${!played?`<div class="card noPlay">${icon('flag')}<p><b>No turns were played.</b> ${S.forfeit===me?'You':esc(S.sides[S.forfeit??op].name)} forfeited before the first turn, so there is nothing to rate.</p></div>`:`<h3 class="resultSub">${icon('sparkle')}Highlights</h3><div class="hlGrid">${mvpMon?.s===me&&mvpMon.m.sx.out?'':mvp(me)}${mvpMon?.s===op&&mvpMon.m.sx.out?'':mvp(op)}
  ${hits[0]?hl('Biggest hit',hits[0].m,`${esc(hits[0].m.name)}'s ${esc(hits[0].m.sx.best.mv)}`,`${hits[0].m.sx.best.pct}% to ${esc(hits[0].m.sx.best.on)}`):''}
  ${close?hl('Closest call',close.m,esc(close.m.name),`held on at ${Math.max(1,Math.round(close.m.sx.close*100))}% HP`):''}

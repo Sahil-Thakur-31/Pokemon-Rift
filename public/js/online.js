@@ -607,7 +607,7 @@ function recordPractice(S){
   opp:String(S.sides[1].name||'Rival').slice(0,24),...(B.mode?.label?{md:String(B.mode.label).slice(0,24)}:{}),...(B.rec?{rp:B.rec}:{})});
  lobbyPresence();
 }
-function battleDone(){if(!B||B.S.phase!=='over')return;setTimeout(()=>{lobbyPresence();if(NET.incoming?.length&&!B?.live)toast()},1200);if(B.online)reportOnline(NET.game,B.S);else{soloDrop();recordPractice(B.S)}if(B.mode?.end&&!B.mode.ended){B.mode.ended=true;try{B.mode.end(B.S)}catch(e){console.error('mode end',e)}}
+function battleDone(){if(!B||B.S.phase!=='over')return;setTimeout(()=>{lobbyPresence();if(NET.incoming?.length&&!B?.live)toast()},1200);if(B.online)reportOnline(NET.game,B.S);else if(!soloAway()){soloDrop();recordPractice(B.S)}if(B.mode?.end&&!B.mode.ended){B.mode.ended=true;try{B.mode.end(B.S)}catch(e){console.error('mode end',e)}}
  if(!B.badged){B.badged=true;bdgBattle(B.S,B.me,!!B.mode?.practice||!!B.replay)}}
 const r1=v=>Math.round(v*10)/10;
 function saveBattle(S,me,x){
@@ -715,11 +715,12 @@ function savedBattle(any=false){
  const r=ls.get('online',null);
  return ok(r)&&(any||window.Capacitor?.isNativePlatform?.()||Date.now()-r.at>9000)?r:null}
 const rivalName=r=>esc(r.names[r.host?1:0]);
-function rejoinBox(){const r=B?.live||NET.game?null:savedBattle();
+function rejoinBox(){const r=B?.live&&!B.solo||NET.game?null:savedBattle();
  return r?`<div class="announce" style="margin-top:12px">Unfinished battle against ${rivalName(r)}<div class="row" style="margin-top:8px"><button class="pri" id="rejoin">Rejoin</button></div></div>`:''}
 function offerRejoin(){const r=savedBattle();if(!r||B?.live)return;
- modal(`<h3>Unfinished battle</h3><p>You were playing ${rivalName(r)}. Rejoin to carry on from the same turn. They need to be on the same Wi-Fi.</p><div class="row"><button class="pri" id="rjoin">Rejoin</button><button id="mclose">Later</button></div>`,()=>{$('#rjoin').onclick=()=>{closeModal();rejoinBattle()}})}
-async function rejoinBattle(){const r=savedBattle(true);if(!r||B?.live)return;
+ modal(`<h3>Unfinished battle</h3><p>You were playing ${rivalName(r)}. Rejoin to carry on from the same turn. They need to be on the same Wi-Fi.</p><div class="row"><button class="pri" id="rjoin">Rejoin</button><button id="mclose">Later</button></div>`,()=>{$('#rjoin').onclick=()=>{closeModal();rejoinBattle()};$('#mclose').onclick=()=>{closeModal();if(soloBack())render()}})}
+async function rejoinBattle(){const r=savedBattle(true);if(!r||B?.live&&!B.solo)return;
+ if(B?.live)soloHold(); // the battle against the computer waits
  if(NET.game)await leaveGame();
  startNet();const me=r.host?0:1,g=await NET.room.join('ca6-'+r.code.toLowerCase());
  const G=NET.game={code:r.code,host:r.host,g,acts:r.acts||{},seed:r.seed,started:true,peer:r.peer,rec:r,cup:r.cup||null,draft:!!r.draft};

@@ -19,6 +19,7 @@ function launch(storage=store(),names=[]){
   (document,storage,store(),window,{protocol:'http:',hostname:'localhost',origin:'http://localhost'},{},later,every,()=>{},()=>true);
  return {g:game,storage,html:q=>document.querySelector(q).innerHTML,el:q=>document.querySelector(q),kill(){dead=true;for(const t of timers){clearTimeout(t);clearInterval(t)}}};
 }
+globalThis.MutationObserver??=class{observe(){}disconnect(){}};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(what,fn,ms=20000){const t=Date.now();while(!fn()){if(Date.now()-t>ms)throw Error('Timed out: '+what);await wait(1)}}
 module.exports={launch,store,wait,until};

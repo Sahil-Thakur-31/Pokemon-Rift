@@ -137,7 +137,7 @@ function calc(S,as,ds,mv,o={}){const a=o.a||act(S,as),d=act(S,ds),L=S.cfg.lvl,fl
  if(da==='dryskin'&&type===1)P=cm(P,1.25);
  if(a.charged&&type===3||k==='facade'&&a.status&&a.status!=='slp'||k==='brine'&&d.hp*2<=d.maxhp||(k==='venoshock'||k==='barbbarrage')&&PSN.includes(d.status)||k==='lashout'&&a.dropped
   ||k==='retaliate'&&S.sides[sideOf(as)].downT===S.turn-1||k==='fusionflare'&&S.lastOK==='fusionbolt'||k==='fusionbolt'&&S.lastOK==='fusionflare'||o.lucky)P=cm(P,2);
- if(k==='knockoff'&&d.it!=='none'||k==='expandingforce'&&T==='psychic'&&grounded(a,S)||k==='mistyexplosion'&&T==='misty'&&grounded(a,S)||k==='psyblade'&&T==='electric'||k==='gravapple'&&S.grav||o.first15)P=cm(P,1.5);
+ if(k==='knockoff'&&d.it!=='none'&&(S.cfg.v10||!boundItem(d))||k==='expandingforce'&&T==='psychic'&&grounded(a,S)||k==='mistyexplosion'&&T==='misty'&&grounded(a,S)||k==='psyblade'&&T==='electric'||k==='gravapple'&&S.grav||o.first15)P=cm(P,1.5);
  if((k==='collisioncourse'||k==='electrodrift')&&e>1)P=cm(P,5461/4096);
  if((k==='solarbeam'||k==='solarblade')&&['rain','sand','snow'].includes(W))P=cm(P,.5);
  if(S.mud&&type===3||S.wsp&&type===1)P=cm(P,1352/4096);
@@ -249,7 +249,9 @@ function abilityCures(S,p,ev){const m=act(S,p),a=m.ability;
 const CANT_SUPPRESS=new Set(['multitype','zenmode','stancechange','schooling','rkssystem','shieldsdown','comatose','disguise','gulpmissile','iceface','zerotohero','terashift','battlebond','powerconstruct','asoneglastrier','asonespectrier']);
 const CANT_COPY=NO_COPY,CANT_SWAP=new Set([...NO_COPY].filter(a=>!['imposter','trace','forecast','flowergift','receiver','powerofalchemy'].includes(a)));
 // Takes a held item away; Sticky Hold keeps it. Returns the item, or null.
-function takeItem(S,q,by){const d=act(S,q);if(d.it==='none'||d.it==='booster'&&PARADOX.includes(d.ability)||d.ability==='stickyhold'&&d.hp>0&&by!=null&&by!==q&&!breaker(act(S,by),{e:{},c:'P'}))return null;const it=d.it;d.it='none';d.unburden=d.ability==='unburden';return it}
+// Booster Energy can't be taken from (or handed to) a Pokémon it works for.
+const boundItem=(m,it=m.it)=>it==='booster'&&PARADOX.includes(m.ability);
+function takeItem(S,q,by){const d=act(S,q);if(d.it==='none'||boundItem(d)||d.ability==='stickyhold'&&d.hp>0&&by!=null&&by!==q&&!breaker(act(S,by),{e:{},c:'P'}))return null;const it=d.it;d.it='none';d.unburden=d.ability==='unburden';return it}
 function giveItem(S,p,it,ev){const m=act(S,p);m.it=it;m.unburden=false;m.lock=-1;itemReady(S,p,ev)}
 // A Berry that is useful right now is eaten the moment its holder gets it.
 function itemReady(S,p,ev){const m=act(S,p),k=held(S,m);if(m.fainted||nerved(S,p))return;if(k==='berry'&&(m.status||m.conf>0)||k==='chesto'&&m.status==='slp')eatBerry(S,p,ev);else berryCheck(S,p,ev)}
@@ -388,7 +390,7 @@ const onlyType=(c,t)=>{if(c.d.ty.length===1&&c.d.ty[0]===t||['Arceus','Silvally'
 const alsoType=(c,t)=>{if(c.d.ty.includes(t))return false;const base=c.d.v.added!=null?c.d.ty.filter(x=>x!==c.d.v.added):c.d.ty;setTypes(c.d,[...base,t]);c.d.v.added=t;c.say(`The ${TY[t]} type was added to ${N(c.d)}!`,col(c.q))};
 const veiled=c=>[c.d,...allies(c.S,c.q).map(x=>act(c.S,x))].some(x=>x.ability==='aromaveil'&&!breaker(c.m,c.mv));
 const lockOn=c=>{if(c.m.v.aim)return false;c.m.v.aim={...refOf(c.S,c.q),left:2};c.say(`${N(c.m)} took aim at ${N(c.d)}!`)};
-const swapItems=c=>{const{S,p,q,m,d}=c;if(d.ability==='stickyhold'&&!breaker(m,c.mv)||m.it==='none'&&d.it==='none')return false;const a=m.it,b=d.it;m.it=d.it='none';c.say(`${N(m)} switched items with its target!`);
+const swapItems=c=>{const{S,p,q,m,d}=c;if(d.ability==='stickyhold'&&!breaker(m,c.mv)||m.it==='none'&&d.it==='none')return false;if(!S.cfg.v10&&[m,d].some(x=>boundItem(x,m.it)||boundItem(x,d.it)))return false;const a=m.it,b=d.it;m.it=d.it='none';c.say(`${N(m)} switched items with its target!`);
  m.unburden=b==='none'&&a!=='none'&&m.ability==='unburden';d.unburden=a==='none'&&b!=='none'&&d.ability==='unburden';if(b!=='none'){c.say(`${N(m)} obtained one ${itemName(m,b)}.`);giveItem(S,p,b,c.ev)}if(a!=='none'){c.say(`${N(d)} obtained one ${itemName(d,a)}.`,col(q));giveItem(S,q,a,c.ev)}};
 const seeThrough=(c,k)=>{if(c.d.v.fore||c.d.v.miracle)return false;c.d.v[k]=1;c.say(`${N(c.d)} was identified!`,col(c.q))};
 const TGT={
