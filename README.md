@@ -7,6 +7,7 @@ The game works offline; there is no sign-in and nothing to host.
 |---|---|---|
 | Game | `public/` | `index.html` is the page shell. Code is in `js/`, styles in `css/app.css`, game data in `pokemon.js`, `pokedex.js` and `levelup.js`, pictures in `art/`. |
 | Android app | `android/` | Capacitor wrapper around `public/`, plus a small plugin (`NearbyPlugin.java`) that finds other phones on the Wi-Fi and saves backup files. |
+| iPhone app | `ios/` | The same wrapper for iOS 16.4 and later. `NearbyPlugin.swift` does what the Java one does, plus vibration and the QR camera. |
 | Local server | `server/server.js` | Serves the game to a browser and lets browsers find players nearby (`/nearby`). |
 
 The scripts in `public/js` are plain `<script>` files that share one scope, in the order `index.html` lists them. A new file has to
@@ -75,6 +76,7 @@ This runs everything side by side in about half a minute. Add names to run only 
 | `tools` | The damage calculator against real turns, the speed list, Showdown text, the battle guide |
 | `settings` | Badges, titles, backup and restore, first-time guide |
 | `server` | The local server |
+| `ios` | The iPhone project's files, names, permissions and version. It can't compile the Swift code; only a Mac can |
 
 When the battle rules, or the rules sent with a challenge, change, raise the number in `BATTLE_VERSION` (`public/js/data.js`). Phones with different
 numbers don't battle each other. `RECORD_OK` next to it lists the versions whose saved battles still play back the same.
@@ -96,6 +98,28 @@ an installed release can never be updated.
 
 Google Play asks for Android 16 (API level 36) for new apps and updates since 31 August 2026. The project targets 35. Moving to 36 needs SDK
 platform 36 and a newer Android Gradle Plugin (8.9 or later).
+
+## Build the iPhone app
+
+This needs a Mac with Xcode 16 and CocoaPods. Windows can't build it.
+
+```sh
+npm install
+npm run ios:sync
+open ios/App/App.xcworkspace
+```
+
+In Xcode, choose the App target → Signing & Capabilities → your team, connect the iPhone and press Run. With a free Apple ID the app
+stops opening after 7 days until it is installed again. The paid Apple Developer Program lasts a year.
+
+Without a Mac: `.github/workflows/ios.yml` builds the app on a GitHub Mac when someone starts it by hand (Actions → iPhone app). It gives
+an unsigned `.ipa`, which has to be signed with an Apple ID before it can be installed. Use a private repository; see Rights below.
+
+For a new version, raise `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `ios/App/App.xcodeproj/project.pbxproj` along with Android's.
+
+How the iPhone finds other players: iOS only lets an app send to the whole Wi-Fi at once with a permission Apple gives to paid accounts on
+request. The game does without it. It sends a tiny packet to each address on the network, and a phone that hears it answers directly. On
+very large networks it only tries the 254 addresses closest to its own. The player has to allow Local Network when iOS asks.
 
 ## Updating the Pokémon data
 

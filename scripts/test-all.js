@@ -3,7 +3,7 @@
 const {spawn}=require('node:child_process'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const only=process.argv.slice(2),jobs=[];
 for(const f of fs.readdirSync(__dirname).filter(f=>/^test-.*\.js$/.test(f)&&f!=='test-all.js')){const n=f.slice(5,-3);if(only.length&&!only.includes(n))continue;
- if(n==='online')for(const p of [['1'],['2'],['3'],['mid1'],['mid2'],['third','local'],['loss','claim'],['near','away'],['twin'],['settle'],['cup'],['hostile']])jobs.push([n+' '+p.join('+'),f,p]);else jobs.push([n,f,[]])}
+ if(n==='online')for(const p of [['1'],['2'],['3'],['mid1'],['mid2'],['third','local'],['loss','claim'],['near','away'],['twin'],['settle'],['cup'],['hostile'],['iphone'],['iphone2']])jobs.push([n+' '+p.join('+'),f,p]);else jobs.push([n,f,[]])}
 const max=Math.max(2,Math.min(20,os.cpus().length-1)),t0=Date.now();let bad=0,going=0;
 const next=()=>{while(going<max&&jobs.length){const[n,f,a]=jobs.shift(),t=Date.now();let out='';going++;
  const c=spawn(process.execPath,[path.join(__dirname,f),...a],{cwd:path.join(__dirname,'..')});c.stdout.on('data',d=>out+=d);c.stderr.on('data',d=>out+=d);

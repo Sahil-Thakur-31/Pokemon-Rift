@@ -2,6 +2,8 @@
 // Loaded as a classic script; the files share one global scope, in the order index.html lists them.
 $('#modal').onclick=e=>{if(e.target===$('#modal'))closeModal()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal')?.classList.contains('on'))closeModal()});
+// An iPhone zooms the page in when a small text box is tapped, and stays zoomed in. This stops that.
+if(/iPhone|iPad|iPod/.test(navigator.userAgent||'')||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1){const m=$('meta[name=viewport]');if(m)m.content+=',maximum-scale=1'}
 textApply();bdgCheck(true);
 startNet();
 // lead in online: S.phase lead uses act -1, legalSwitches excludes act; fine since act=-1

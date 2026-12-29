@@ -6,7 +6,7 @@ function feelVol(v){FEEL.vol=clamp(Math.round(v),0,100);ls.set('feelVol',FEEL.vo
 const feelLoud=()=>(FEEL.vol/80)**1.6;
 function feelCtx(){return FEEL.sound&&FEEL.vol>0?feelAudio():null}
 function feelAudio(){try{if(!FEEL.ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;FEEL.ac=new A()}
- if(FEEL.ac.state==='suspended')FEEL.ac.resume();return FEEL.ac}catch{return null}}
+ if(FEEL.ac.state!=='running')FEEL.ac.resume()?.catch?.(()=>{});return FEEL.ac}catch{return null}}
 // Browsers start sound only after a tap: wake the audio on the first one.
 if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('pointerdown',()=>{if(FEEL.sound&&!FEEL.ac)feelCtx()},{once:true,capture:true});
 function feelNoise(ac){if(FEEL.noise)return FEEL.noise;const n=ac.sampleRate,b=ac.createBuffer(1,n,n),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;return FEEL.noise=b}
@@ -41,7 +41,8 @@ function feelHit(t,crit,e=1,force){const ac=feelCtx();if(!ac||!force&&(document.
  for(const o of FEEL_TYPE[t>=0&&t<18?t:0])fv(ac,out,o);if(crit){fv(ac,out,{noise:1,flt:'highpass',ff:5000,d:.05,v:.5});fv(ac,out,{f:1600,f2:2400,d:.08,v:.12,at:.02})}}catch{}}
 function feelKO(mine){if(B?.skip||document.hidden||B?.S?.cfg?.speed===.15)return;const ac=feelCtx();if(ac)try{const out=ac.createGain();out.gain.value=.7*feelLoud();out.connect(ac.destination);fv(ac,out,{f:mine?440:520,f2:mine?110:180,w:'triangle',d:.55,v:.3});fv(ac,out,{noise:1,flt:'lowpass',ff:600,ff2:120,d:.5,v:.3,at:.05})}catch{}
  feelBuzz(mine?[70,50,110]:[45,40,45])}
-function feelBuzz(p){if(FEEL.buzz&&navigator.userActivation?.hasBeenActive!==false)try{navigator.vibrate?.(p)}catch{}}
+// An iPhone's page can't vibrate by itself; the app does it.
+function feelBuzz(p){const N=typeof window!=='undefined'&&window.Capacitor?.Plugins?.Nearby;if(FEEL.buzz&&N?.buzz){N.buzz({pattern:[p].flat()}).catch(()=>{});return}if(FEEL.buzz&&navigator.userActivation?.hasBeenActive!==false)try{navigator.vibrate?.(p)}catch{}}
 // Quiz answers and small taps.
 function feelTap(ok){const ac=feelCtx();if(ac)try{const out=ac.createGain();out.gain.value=.5*feelLoud();out.connect(ac.destination);if(ok){fv(ac,out,{f:880,d:.1,v:.2});fv(ac,out,{f:1320,d:.14,v:.18,at:.08})}else fv(ac,out,{f:220,f2:150,w:'triangle',d:.22,v:.25})}catch{}
  if(!ok)feelBuzz(30)}

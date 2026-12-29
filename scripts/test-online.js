@@ -9,15 +9,18 @@ const source=read('pokemon.js')+'\n{\n'+[...read('index.html').matchAll(/<script
  +`\nreturn {ls,CUP,endedSettle,cupCreate,cupJoin,cupStart,cupPlay,cupMine,cupMatch,cupsNearby,inviteTick,replayOpen,rpTakeOver,challenge,acceptChallenge,declineChallenge,openProfile,view:()=>view,NET,PEER,BATTLE_VERSION,CLK,claimIn,claimWin,turnTick,myBattles,myStats,myFriends,addFriend,removeFriend,saveLocal,lobbyPresence,snapshot,BAG,BAG_KIT,cleanBag,aiChoose,savedBattle,rejoinBattle,joinGame,leaveGame,submit,forfeit,state:()=>B,setCfg:o=>Object.assign(cfg,o),team:()=>team,setTeam:list=>{team=list.map(([id,...keys])=>{const b=build(dexIndex.get(id));b.mv=keys.map(k=>MV.find(m=>m.key===k).id);for(const x of b.mv)if(!SP[b.sp].learn.includes(x))throw Error(b.name+' cannot learn '+MV[x].n);return b})},html:q=>document.querySelector(q).innerHTML,hidden:q=>document.querySelector(q).hidden};}`;
 // The pretend Wi-Fi: every running game has an address; packets arrive a moment later, and a share of them can get lost.
 const wifi={hosts:new Map(),loss:0,sent:0};
-function nearby(host){
- const fns=new Set(),me={host,up:true,deliver(from,text){if(me.up)for(const f of fns)f({host:from,text})}};
+// An iPhone is not allowed to send to the whole network or to hear what others send to all of it. It has 'sweep': one packet to every address.
+function nearby(host,iphone){
+ const fns=new Set(),me={host,up:true,iphone,deliver(from,text){if(me.up)for(const f of fns)f({host:from,text})}};
  return {me,plugin:{
   start:async()=>{wifi.hosts.set(host,me)},
   async send({host:to,text}){
    if(!me.up||wifi.hosts.get(host)!==me)throw Error('No Wi-Fi');wifi.sent++;
-   const targets=to==='*'?[...wifi.hosts.values()].filter(x=>x!==me):[wifi.hosts.get(to)].filter(Boolean);
+   if(to==='*'&&iphone){if(iphone.denied)throw Object.assign(Error('Not allowed'),{code:'LOCAL_NETWORK'});return}
+   const targets=to==='*'?[...wifi.hosts.values()].filter(x=>x!==me&&!x.iphone):[wifi.hosts.get(to)].filter(Boolean);
    for(const t of targets)if(Math.random()>=wifi.loss)setTimeout(()=>t.deliver(host,text),1+Math.random()*4);
   },
+  ...(iphone?{async sweep({text}){if(!me.up||iphone.denied)return;for(const t of wifi.hosts.values())if(t!==me&&Math.random()>=wifi.loss)setTimeout(()=>t.deliver(host,text),1+Math.random()*4)}}:{}),
   addListener:(ev,fn)=>{fns.add(fn);return {remove:()=>fns.delete(fn)}}}};
 }
 const store=(m=new Map())=>({getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)});
@@ -26,7 +29,7 @@ const element=()=>{const own={innerHTML:'',textContent:'',value:'',hidden:false,
 const running=new Set();let lastHost=0;
 function launch(storage){
  const els=new Map(),timers=[],saves=[];let game;
- storage.host??='10.0.0.'+(++lastHost);const link=nearby(storage.host);
+ storage.host??='10.0.0.'+(++lastHost);const link=nearby(storage.host,storage.iphone);
  const document={querySelector:q=>{if(!els.has(q))els.set(q,element());return els.get(q)},querySelectorAll:()=>[],addEventListener(){},createElement:element,activeElement:null,body:element(),documentElement:element()};
  const listeners={},window={addEventListener:(k,f)=>(listeners[k]??=[]).push(f),removeEventListener:(k,f)=>{listeners[k]=(listeners[k]||[]).filter(x=>x!==f)},scrollTo(){},
   Capacitor:{isNativePlatform:()=>true,Plugins:{Nearby:link.plugin}}};
@@ -202,6 +205,19 @@ async function main(){
   await until('battle',()=>c.state()?.S&&d.state()?.S);await playTo(c,d,2);same(c,d,'team edited just before the start');c.kill();d.kill()}
  // A bad network: a quarter of all packets get lost, and the battle still ends the same on both phones.
  if(part('loss')){wifi.loss=.25;const {a,b}=await pair(2);await playTo(a,b);same(a,b,'same final state with lost packets');wifi.loss=0;a.kill();b.kill()}
+ // iPhones: with an Android phone and with each other, also on a bad network, after a restart in the middle of a battle, and with
+ // the Local Network permission switched off.
+ const phone=()=>Object.assign(store(),{iphone:{}});
+ if(part('iphone')){
+  for(const other_ of [store,phone]){const sa=phone(),sb=other_(),a=launch(sa);let b=launch(sb);for(const x of [a,b])x.setCfg({fmt:1,speed:.15});await see(a,b);
+   a.challenge(b.PEER);await until('challenge from an iPhone',()=>b.NET.incoming?.length===1);b.acceptChallenge(b.NET.incoming[0]);await until('battle to start',()=>a.state()?.S&&b.state()?.S);
+   await playTo(a,b,3);same(a,b,'an iPhone in step');
+   if(a.state().S.phase!=='over'){b.kill();await gone(a);b=launch(sb);await b.rejoinBattle();await playTo(a,b,a.state().S.d+2);same(a,b,'in step after coming back')}
+   await playTo(a,b);same(a,b,'same final state with an iPhone');a.kill();b.kill()}}
+ // The iPhone itself restarts, and a quarter of the packets get lost.
+ if(part('iphone2')){wifi.loss=.25;{const sa=phone(),b=launch(store());let a=launch(sa);for(const x of [a,b])x.setCfg({fmt:2,speed:.15});await see(a,b);await a.joinGame('IPHNE',true);await b.joinGame('IPHNE',false);await until('battle',()=>a.state()?.S&&b.state()?.S);await playTo(a,b,2);
+   if(a.state().S.phase!=='over'){a.kill();await gone(b);a=launch(sa);await a.rejoinBattle()}await playTo(a,b);same(a,b,'same final state after the iPhone restarted');a.kill();b.kill()}wifi.loss=0;
+  {const s=phone();s.iphone.denied=true;const a=launch(s),b=launch(store());await until('told',()=>a.NET.status==='off');assert.equal(a.NET.denied,true);s.iphone.denied=false;await see(a,b);assert.equal(a.NET.denied,false);a.kill();b.kill()}}
  // Players nearby, profiles, challenges and friends.
  // Android copied the game to a new phone, id and all, and both phones are in use.
  if(part('near')){const sa=store(),a0=launch(sa),id=a0.PEER;a0.kill();const sb=store();sb.setItem('ca6_profile',sa.getItem('ca6_profile'));const c=launch(store()),a=launch(sa),b=launch(sb);assert.equal(b.PEER,id,'copied');

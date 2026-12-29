@@ -1,0 +1,36 @@
+# Builds the iPhone app on a GitHub Mac. It only runs when someone starts it (Actions → iPhone app → Run workflow).
+# The result is an unsigned .ipa: it has to be signed with an Apple ID before an iPhone will open it.
+name: iPhone app
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node scripts/test-ios.js
+      - run: npx cap sync ios
+      - name: Build
+        working-directory: ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tail -n 200
+      - name: Pack
+        working-directory: ios/App/build/Build/Products/Release-iphoneos
+        run: |
+          mkdir Payload
+          cp -R App.app Payload/
+          zip -qry "$GITHUB_WORKSPACE/PokemonRift.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PokemonRift-ipa
+          path: PokemonRift.ipa
+          retention-days: 7

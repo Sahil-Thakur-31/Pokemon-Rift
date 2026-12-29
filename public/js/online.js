@@ -85,7 +85,7 @@ function refreshLists(){if(view==='online')renderOnlineLists();else if(view==='p
 // (server/nearby.js). Otherwise, in a browser: only other tabs of the same browser.
 function nearbyLink(){
  const P=NET.native&&window.Capacitor?.Plugins?.Nearby;
- if(P){NET.via='app';return {start:()=>P.start(),send:(host,text)=>P.send({host,text}),
+ if(P){NET.via='app';return {start:()=>P.start(),send:(host,text)=>P.send({host,text}),sweep:P.sweep?text=>P.sweep({text}):null,
   listen(fn){const h=P.addListener('packet',d=>{if(d)fn(d.host,d.text)});return()=>{Promise.resolve(h).then(x=>x?.remove?.()).catch(()=>{})}}}}
  if(NET.native||typeof window==='undefined')return null;
  const fns=new Set(),deliver=(from,text)=>fns.forEach(f=>f(from,text));
@@ -143,7 +143,10 @@ function lanRoom(){
  let dead=false,ver=0,seq=0,soonT=0,online=null,onConn=()=>{},ticked=Date.now();const boot=hex(4);
  const packet=(t,o)=>JSON.stringify({r:PROTO,t,id:PEER,...o});
  const setOnline=v=>{if(online!==v){online=v;onConn(v)}};
- function send(host,text){if(dead||!link)return;link.send(host,text).then(()=>{if(host==='*')setOnline(true)},()=>{if(host==='*')setOnline(false)})}
+ function send(host,text){if(dead||!link)return;link.send(host,text).then(()=>{if(host==='*'){NET.denied=false;setOnline(true)}},e=>{if(host==='*'){NET.denied=e?.code==='LOCAL_NETWORK';setOnline(false)}})}
+ // An iPhone may not send to the whole network at once, so it also knocks on every address with an empty state. v is 1: a phone that
+ // already knows this one keeps what it has, and a new one answers straight back. From then on both send to each other directly.
+ let knocks=0;function knock(){if(!dead&&link?.sweep&&knocks++%3===0)link.sweep(packet('s',{v:1,b:boot,rooms:{}})).catch(()=>{})}
  function publish(){
   if(dead)return;ver=Math.max(Date.now(),ver+1);const r={};for(const [n,x] of rooms)r[n]=x.pres;
   const m=packet('s',{v:ver,b:boot,rooms:r});send('*',m);for(const o of others.values())send(o.host,m);emit();
@@ -192,7 +195,7 @@ function lanRoom(){
  }
  const unlisten=link?link.listen(receive):()=>{};
  // A phone that slept heard nobody meanwhile: that time doesn't count against the others.
- const tick=setInterval(()=>{const late=Date.now()-ticked-1500;ticked=Date.now();if(late>2500)for(const o of others.values())o.seen+=late;let gone=false;for(const [id,o] of others)if(Date.now()-o.seen>GONE_AFTER){others.delete(id);gone=true}publish();if(gone)emit()},1500);
+ const tick=setInterval(()=>{const late=Date.now()-ticked-1500;ticked=Date.now();if(late>2500)for(const o of others.values())o.seen+=late;let gone=false;for(const [id,o] of others)if(Date.now()-o.seen>GONE_AFTER){others.delete(id);gone=true}publish();knock();if(gone)emit()},1500);
  function mk(name){
   if(rooms.has(name))return rooms.get(name).api;
   const r={pres:{},peers:[],handlers:new Set()};rooms.set(name,r);soon();
@@ -208,7 +211,7 @@ function lanRoom(){
  Object.assign(lobby,{join:async n=>mk(n),ask,me:()=>PEER,onConnection(fn){onConn=fn},
   close(){if(dead)return;send('*',packet('x',{}));dead=true;clearInterval(tick);clearTimeout(soonT);unlisten();for(const w of waiting.values()){clearInterval(w.timer);w.reject(new Error('Closed.'))}}});
  if(!link)setTimeout(()=>setOnline(false));
- else link.start().then(()=>publish(),()=>setOnline(false));
+ else link.start().then(()=>{publish();knock()},()=>setOnline(false));
  return lobby;
 }
 function startNet(){
@@ -328,7 +331,7 @@ function onlineV(){
  const off=NET.status==='off',tab=(k,ic,label,id)=>`<button type="button" role="tab" id="ftab-${k}" data-ftab="${k}" aria-selected="${fTab===k}" aria-controls="fpane-${k}">${icon(ic)}<span>${label}</span><b class="fTabN" id="${id}"></b></button>`;
  return `<div class="sectionHead pageTop"><h2>Friends</h2><span class="liveCount" id="liveCount">${liveCount()}</span></div>
  <div class="fPage"><div id="ilist"></div><div id="gstat">${NET.game?gameStatus():rejoinBox()}</div>
- ${off&&NET.via==='wifi'?`<section class="card fCard offlineCard"><div class="fHead"><span class="rIco">${icon('warn')}</span><div><h3>Can’t reach the game computer</h3><small>Check the game is still running on that computer.</small></div></div></section>`:off?`<section class="card fCard offlineCard"><div class="fHead"><span class="rIco">${icon('warn')}</span><div><h3>Connect to Wi-Fi</h3><small>Join the same Wi-Fi or hotspot as other players.</small></div></div></section>`:''}
+ ${off&&NET.via==='wifi'?`<section class="card fCard offlineCard"><div class="fHead"><span class="rIco">${icon('warn')}</span><div><h3>Can’t reach the game computer</h3><small>Check the game is still running on that computer.</small></div></div></section>`:off?`<section class="card fCard offlineCard"><div class="fHead"><span class="rIco">${icon('warn')}</span><div><h3>${NET.denied?'Allow Local Network':'Connect to Wi-Fi'}</h3><small>${NET.denied?'In the iPhone’s Settings, open Pokémon Rift and switch on Local Network.':'Join the same Wi-Fi or hotspot as other players.'}</small></div></div></section>`:''}
  <div class="fBoard" id="fBoard" data-tab="${fTab}">
   <div class="fTabs" role="tablist" aria-label="Lists">${tab('players','friends','Nearby','pcountT')}${tab('friends','userPlus','Friends','fcountT')}</div>
   <section class="card fCard playersCard" id="fpane-players" role="tabpanel" aria-labelledby="ftab-players"><div class="fHead"><span class="rIco">${icon('friends')}</span><h3>Players nearby</h3><span class="fCount" id="pcount"></span>

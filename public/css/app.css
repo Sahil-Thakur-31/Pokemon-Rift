@@ -6,7 +6,7 @@
    PICTURE: the arena itself, repainted by each battlefield, two creatures facing off.
    COLOUR and TYPE: stadium night #120f1a, rival red #ff3b4e, trainer blue #2f8cff, field colour as light. Saira Condensed + Inter.
    LAYOUT: arena on top, commands under it, feed and scoreboard beside on wide screens. */
-:root{color-scheme:light dark;--bg:light-dark(#f2f0f7,#120f1a);--card:light-dark(#fff,#1d1928);--ink:light-dark(#17131f,#f1eef8);--mute:light-dark(#5d566b,#a69fb6);--line:light-dark(#dcd7e6,#332d42);--red:#e8293e;--blue:#1f7ae8;--gold:#f0b429}
+:root{color-scheme:light dark;--bg:#120f1a;--card:#1d1928;--ink:#f1eef8;--mute:#a69fb6;--line:#332d42;--red:#e8293e;--blue:#1f7ae8;--gold:#f0b429}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:calc(16px*var(--fs))/1.5 var(--font);overflow-x:clip}
@@ -52,14 +52,14 @@ nav button{background:#262033;color:#fff}nav button.on{background:var(--red)}
 .banner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.78);color:#fff;padding:12px 22px;border-radius:12px;font-family:var(--font);font-weight:800;font-size:clamp(calc(22px*var(--fs)),4vw,calc(36px*var(--fs)));text-align:center;pointer-events:none;opacity:0;transition:opacity .3s;width:max-content;max-width:90%}
 .banner.on{opacity:1}
 .feed{height:420px;overflow:auto;display:flex;flex-direction:column;gap:6px;font-size:calc(15px*var(--fs))}
-.feed p{margin:0;padding:6px 10px;border-radius:8px;background:light-dark(#f5f3f9,#241f30)}
+.feed p{margin:0;padding:6px 10px;border-radius:8px;background:#241f30}
 .feed .t{background:none;font-family:var(--font);font-weight:800;font-size:calc(19px*var(--fs));padding-top:10px}
 .feed .r{border-left:3px solid var(--red)}.feed .b{border-left:3px solid var(--blue)}.feed .x{border-left:3px solid var(--gold)}.feed .c{font-style:italic;color:var(--mute)}
 .moves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .mvb{text-align:left;color:#fff;padding:10px 12px;display:grid;gap:2px;line-height:1.25}
 .mvb small{opacity:.9;font-weight:400}
 .party{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.party button{text-align:left;font-size:calc(14px*var(--fs));line-height:1.3;background:light-dark(#eceaf2,#262033)}
+.party button{text-align:left;font-size:calc(14px*var(--fs));line-height:1.3;background:#262033}
 .announce{border-radius:12px;padding:12px 14px;background:linear-gradient(90deg,rgba(232,41,62,.18),transparent);border-left:4px solid var(--red);font-weight:600}
 .slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .slot{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:8px;text-align:center;font-size:calc(14px*var(--fs))}
@@ -374,7 +374,7 @@ details.card.advanced{margin-top:16px}
 .arena .plate.n3{width:min(19.5%,150px)}
 .arena .plate.p1.n3.k1{left:21%}.arena .plate.p1.n3.k2{left:41%}.arena .plate.p0.n3.k0{right:41%}.arena .plate.p0.n3.k1{right:21%}
 @media(max-width:600px){.arena .plate.n3{width:32%}.arena .plate.p1.n3.k1{left:34%}.arena .plate.p1.n3.k2{left:67%}.arena .plate.p0.n3.k0{right:67%}.arena .plate.p0.n3.k1{right:34%}}
-.netNote{padding:10px 16px;border-radius:14px;background:light-dark(#fff3d6,#33270f);border:1px solid var(--gold);font-size:calc(14px*var(--fs));line-height:1.4}.netNote[hidden]{display:none}.netClk{font-variant-numeric:tabular-nums;font-weight:800}.netClaim{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:6px 0 0 8px;padding:0 14px;vertical-align:middle}
+.netNote{padding:10px 16px;border-radius:14px;background:#33270f;border:1px solid var(--gold);font-size:calc(14px*var(--fs));line-height:1.4}.netNote[hidden]{display:none}.netClk{font-variant-numeric:tabular-nums;font-weight:800}.netClaim{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:6px 0 0 8px;padding:0 14px;vertical-align:middle}
 
 /* ==================== 1.8: the finished look ====================
    Words never split: names wrap between words, and data sits in rows and tiles instead of tables.

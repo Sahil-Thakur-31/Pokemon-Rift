@@ -2,13 +2,14 @@
   "name": "pokemon-rift",
   "version": "1.0.0",
   "private": true,
-  "description": "Turn-based 6v6 creature battle game: web app, battle server and Android app",
+  "description": "Turn-based 6v6 creature battle game: web app, battle server, Android and iPhone app",
   "scripts": {
     "start": "node server/server.js",
     "test": "node scripts/test-all.js",
     "icons": "node scripts/make-icons.js",
     "android:sync": "npx cap sync android",
     "android:apk": "npx cap sync android && cd android && gradlew.bat assembleDebug",
+    "ios:sync": "npx cap sync ios",
     "pokemon:import": "node scripts/import-pokemon.js",
     "pokemon:test": "node scripts/test-pokemon.js",
     "moves:test": "node scripts/test-moves.js",
@@ -24,6 +25,7 @@
   "dependencies": {
     "@capacitor/android": "^6.2.4",
     "@capacitor/core": "^6.2.4",
+    "@capacitor/ios": "^6.2.4",
     "ws": "^8.23.2"
   },
   "devDependencies": {

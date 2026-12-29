@@ -84,7 +84,9 @@ function shareTeam(builds,name){const code=teamCode(builds,name);
  <button type="button" class="psCopy" id="psCopy">${icon('copy')}<span>Copy as Showdown text</span></button>
  <div class="teamListTools"><button type="button" class="pri" id="qrCopy">${icon('copy')}<span>Copy code</span></button>${navigator.share?`<button type="button" id="qrSend">${icon('arrow')}<span>Send</span></button>`:''}<button type="button" id="mclose">Done</button></div>`,()=>{
   $('#qrCopy').onclick=e=>qrCopy(code,e.currentTarget);$('#psCopy').onclick=e=>qrCopy(pasteText(builds),e.currentTarget);const s=$('#qrSend');if(s)s.onclick=()=>navigator.share({title:'Pokémon Rift team',text:code}).catch(()=>{})})}
-const qrCanScan=()=>'BarcodeDetector' in window&&!!navigator.mediaDevices?.getUserMedia&&isSecureContext;
+// On an iPhone the app has its own QR camera (the page can't read codes there).
+const qrNative=()=>{const N=window.Capacitor?.Plugins?.Nearby;return N?.scanCode?N:null};
+const qrCanScan=()=>!!qrNative()||'BarcodeDetector' in window&&!!navigator.mediaDevices?.getUserMedia&&isSecureContext;
 // Add a team from a code: scan it with the camera (where the phone can read QR codes) or paste it.
 function importTeam(){qrStop();
  modal(`<h3 class="teamsH">Add a team</h3>${qrCanScan()?`<div class="qrCam" id="qrCam"><button type="button" class="pri" id="qrScan">${icon('qr')}<span>Scan QR code</span></button></div>`:''}
@@ -94,7 +96,9 @@ function importTeam(){qrStop();
   $('#qrRead').onclick=()=>{const v=$('#qrPaste').value,r=readTeamCode(v)||readPaste(v);if(!r)return err(/^\s*https?:/i.test(v)?'That is a link. Open it, copy the team’s text and paste that.':'That doesn’t look like a team. Check it was copied in full.');if(r.none)return err(r.notes.slice(0,3).join('. ')+'.');if(r.newer)return err('This team has Pokémon your game doesn’t have yet. Update the game, then try again.');qrStop();importPreview(r)};
   $('#qrPaste').oninput=()=>err('');
   const sc=$('#qrScan');if(sc)sc.onclick=()=>qrScan(err)})}
-async function qrScan(err){const box=$('#qrCam');if(!box||QRS.stream||QRS.busy)return;QRS.busy=true;const run=++QRS.run,sc=$('#qrScan');if(sc)sc.disabled=true;let det;
+function qrFound(t,err){const r=readTeamCode(t);if(r?.newer)err('This team has Pokémon your game doesn’t have yet. Update the game, then try again.');else if(r){qrStop();feelBuzz?.(40);importPreview(r);return true}else if(t)err('That QR code isn’t a Pokémon Rift team.');return false}
+async function qrNativeScan(err){QRS.busy=true;err('');try{const r=await qrNative().scanCode();if(r?.text)qrFound(r.text,err)}catch(e){err(e?.code==='DENIED'?'Camera permission is off. Allow it for Pokémon Rift in the iPhone’s Settings, or paste the code.':'The camera couldn’t start. Paste the code instead.')}QRS.busy=false}
+async function qrScan(err){const box=$('#qrCam');if(!box||QRS.stream||QRS.busy)return;if(qrNative())return qrNativeScan(err);QRS.busy=true;const run=++QRS.run,sc=$('#qrScan');if(sc)sc.disabled=true;let det;
  try{const f=await BarcodeDetector.getSupportedFormats();if(!f.includes('qr_code'))throw new Error('no qr');det=new BarcodeDetector({formats:['qr_code']})}catch{QRS.busy=false;box.innerHTML=`<p class="qrHint">This phone can’t read QR codes here. Paste the code instead.</p>`;return}
  let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false})}catch(e){QRS.busy=false;if(run!==QRS.run||!box.isConnected)return;box.innerHTML=`<p class="qrHint">${e?.name==='NotAllowedError'?'Camera permission was turned down. Allow it in the phone’s settings, or paste the code.':'The camera couldn’t start. Paste the code instead.'}</p>`;return}
  // Closed or stopped while the camera was starting: let it go.
@@ -103,7 +107,7 @@ async function qrScan(err){const box=$('#qrCam');if(!box||QRS.stream||QRS.busy)r
  const vid=$('#qrVid');vid.srcObject=QRS.stream;try{await vid.play()}catch{}
  $('#qrCamX').onclick=()=>{qrStop();importTeam()};
  let busy=false;const tm=QRS.timer=setInterval(async()=>{if(run!==QRS.run){clearInterval(tm);return}if(!vid.isConnected){qrStop();return}if(busy||vid.readyState<2)return;busy=true;
-  try{const codes=await det.detect(vid);for(const c of codes){const r=readTeamCode(c.rawValue);if(r?.newer){err('This team has Pokémon your game doesn’t have yet. Update the game, then try again.');continue}if(r){qrStop();feelBuzz?.(40);importPreview(r);return}if(c.rawValue)err('That QR code isn’t a Pokémon Rift team.')}}catch{}busy=false},250)}
+  try{const codes=await det.detect(vid);for(const c of codes)if(qrFound(c.rawValue,err))return}catch{}busy=false},250)}
 function importPreview(r){let name=teamNameClean(r.name)||'Shared';if(TEAMS.list.some(x=>x.name.toLowerCase()===name.toLowerCase()))name=teamFreeName(name.slice(0,14));
  modal(`<h3 class="teamsH">Add ${esc(name)}?</h3><div class="teamRowMons big">${r.team.map(b=>sprite(b,false)).join('')}</div>
  ${r.filled>0?`<p class="qrHint">It had ${6-r.filled} Pokémon; ${r.filled} from the starter team fill the rest.</p>`:''}<ul class="qrMons">${r.team.map(b=>`<li><b>${esc(b.nick)}</b><span>${b.mv.map(i=>esc(MV[i].n)).join(' · ')}</span></li>`).join('')}</ul>${r.notes?.length?`<div class="psNotes"><b>Changed or left out</b><ul>${r.notes.slice(0,12).map(n=>`<li>${esc(n)}</li>`).join('')}${r.notes.length>12?`<li>and ${r.notes.length-12} more</li>`:''}</ul></div>`:''}
