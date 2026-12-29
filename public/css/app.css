@@ -1948,7 +1948,7 @@ button.rAdv{display:grid;gap:12px;width:100%;min-height:0;text-align:left;font-w
 .tgDexBtn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:5px 12px;border-radius:99px;background:#0b112499;border:1px solid #ffffff1f;font-size:calc(13.5px*var(--fs))}.tgDexBtn .ico{width:16px;height:16px;margin:0}
 .tgStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .tgStat{display:grid;gap:1px;padding:8px 6px;border-radius:12px;background:#0b112480;border:1px solid #ffffff12;text-align:center;min-width:0}
-.tgStat b{font-size:calc(22px*var(--fs));line-height:1.1;font-variant-numeric:tabular-nums}.tgStat small{font-size:calc(11.5px*var(--fs));color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tgStat b{font-size:calc(22px*var(--fs));line-height:1.1;font-variant-numeric:tabular-nums}.tgStat small{font-size:calc(11.5px*var(--fs));color:var(--mute);line-height:1.2;overflow-wrap:anywhere}
 .tgStat.w b{color:#ff9d8f}.tgStat.r b{color:#8fd9a8}.tgStat.i b{color:#b8c4ff}.tgStat.s b{color:#e0c890;font-size:calc(19px*var(--fs))}
 .tgCard{display:grid;gap:10px;min-width:0}
 .tgH{display:flex;align-items:center;gap:8px;margin:0;font-size:calc(16px*var(--fs))}.tgH>.ico{width:18px;height:18px;margin:0;color:var(--gold);flex:none}.tgH small{margin-left:auto;font-size:calc(12.5px*var(--fs));color:var(--mute);font-weight:600}
@@ -2612,8 +2612,8 @@ span.tcSlot{background:#ffffff05;border:1px dashed var(--line)}.tcSlot.add{borde
 .hmChip.live{color:#ffb4b4}.hmChip.live i{width:8px;height:8px;border-radius:50%;background:#ff5d5d;animation:rpLive 1.2s infinite}
 .hmText h1{margin:4px 0 0;font-size:calc(40px*var(--fs));line-height:1;font-weight:800;letter-spacing:-.04em;text-shadow:0 3px 0 #11162f80;white-space:nowrap}
 .hmText p{margin:0;color:#d2d7ed;font-size:calc(14px*var(--fs));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hmRec{display:flex;gap:6px;flex-wrap:nowrap;overflow:hidden;margin-top:4px}
-.hmRec span{display:inline-flex;align-items:center;gap:5px;flex:none;padding:4px 9px;border-radius:999px;background:#0e1430b8;border:1px solid #ffffff1f;font-size:calc(12.5px*var(--fs));color:#cfd7f0}
+.hmRec{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.hmRec span{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-width:0;white-space:nowrap;padding:4px 9px;border-radius:999px;background:#0e1430b8;border:1px solid #ffffff1f;font-size:calc(12.5px*var(--fs));color:#cfd7f0}
 .hmRec .ico{width:14px;height:14px;margin:0}.hmRec b{color:#fff;font-variant-numeric:tabular-nums}.hmRec .hot{border-color:#ffb35c66}
 .hmArt{grid-area:art;width:120px;align-self:center;display:grid;place-items:center;margin:-4px -6px -10px 0}
 .hmArt .mascot{position:relative;z-index:1;pointer-events:none;inset:auto;top:auto;right:auto;width:100%;height:auto;max-height:132px;object-fit:contain;filter:drop-shadow(0 10px 16px #0009);transform:none}
@@ -2842,3 +2842,5 @@ body:not([data-view=account]) footer{display:none}
 [data-tap]:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:12px}
 .runPickBox{position:relative;display:grid}
 .runPickBox .runInfoB{position:absolute;top:2px;right:2px;min-width:40px;min-height:40px;width:40px;height:40px;padding:8px;margin:0;background:#0c1224b0;border-radius:12px}
+/* Large text: Home's tiles use a second line instead of shortening their names. */
+[data-text=big] :is(.hmMode b,.hmMode small,.hmStat small){white-space:normal;overflow:visible;text-align:inherit}[data-text=big] .hmStat{align-content:start;text-align:center}
