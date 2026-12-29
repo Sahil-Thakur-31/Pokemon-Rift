@@ -954,7 +954,9 @@ let MRET=null;
 function modalInert(on){for(const e of[$('#app'),document.querySelector('nav')])if(e)e.inert=on}
 function modalRefocus(){const r=MRET;MRET=null;if(!r?.e||typeof document.contains!=='function')return;const e=document.contains(r.e)&&r.e!==document.body?r.e:r.k?.k?$('#app').querySelector(r.k.k):null;if(e)e.focus({preventScroll:true})}
 function closeAllModals(){MSTACK.length=0;closeModal()}
-function closeModal(){const prev=MSTACK.pop(),mc=$('#modalc');if(prev){mc.innerHTML='';mc.append(prev.fr);mc.onkeydown=prev.key;mc.setAttribute('aria-label',prev.label);mc.scrollTop=prev.top;return}$('#modal').classList.remove('on');$('#modalc').innerHTML='';$('#modalc').onkeydown=null;modalInert(false);modalRefocus()}
+function closeModal(){const prev=MSTACK.pop(),mc=$('#modalc'),offer=!!mc.querySelector('#rjoin');if(prev){mc.innerHTML='';mc.append(prev.fr);mc.onkeydown=prev.key;mc.setAttribute('aria-label',prev.label);mc.scrollTop=prev.top;return}$('#modal').classList.remove('on');$('#modalc').innerHTML='';$('#modalc').onkeydown=null;modalInert(false);modalRefocus();
+ // However the "Unfinished battle" window is closed, the battle against the computer that waited behind it is back.
+ if(offer&&soloBack())render()}
 // A yes/no question in the game's own dialog. Closing the dialog any other way counts as no.
 function askYesNo(title,text,yes='OK',yesClass='pri'){
  return new Promise(res=>{let done=false;const end=v=>{if(done)return;done=true;res(v)};
@@ -1005,15 +1007,15 @@ function rulesCheck(go_){const out=team.slice(0,cfg.size).filter(b=>!spAllowed(S
   ${play.length&&play.length<cfg.size?`<p class="sm mute">You will battle with ${play.length} Pokémon.</p>`:''}
   <div class="row">${play.length?'<button class="pri" id="rcGo">Battle</button>':''}<button id="rcRules">Change rules</button><button id="rcTeam">Edit team</button></div></div>`,()=>{
   const g=$('#rcGo');if(g)g.onclick=()=>{closeModal();go_()};$('#rcRules').onclick=()=>{closeModal();rTab='battle';go('rules')};$('#rcTeam').onclick=()=>{closeModal();go('team')}})}
-function startAI(){if(B?.live){view='battle';render();return}if(cfg.ban.length&&!startAI.ok){return rulesCheck(()=>{startAI.ok=1;try{startAI()}finally{startAI.ok=0}})}
+function startAI(){soloBack();if(B?.live){view='battle';render();return}if(cfg.ban.length&&!startAI.ok){return rulesCheck(()=>{startAI.ok=1;try{startAI()}finally{startAI.ok=0}})}
  startBattle({})}
 // Any battle against the computer. o: mine/foe (builds), name (the opponent), cfg (rules on top of the player's), seed, kits,
 // style (how the opponent plays: rain, stall, ghost…), carry (HP, status and PP the player's team starts with), mode ({k, …}: hooks
 // for rivals, Rift Run, the daily puzzle and the rest).
 // A battle already going is finished first: the player chooses to forfeit it or go back to it.
 function startBattle(o={}){
- if(!o.quiet)soloBack();
- if(B?.live){askYesNo('Battle in progress',`Forfeit the battle you are in and start this one? ${quitText()}`,'Forfeit and start','danger').then(ok=>{if(!ok)return;if(B?.live){forfeit(B.me);battleDone()}if(o.mode?.ok&&!o.mode.ok())return;startBattle(o)});return}
+ if(!o.quiet&&SOLO.includes(o.mode?.k||'std'))soloBack(); // the other modes are saved elsewhere, so a waiting battle can go on waiting
+ if(B?.live){askYesNo('Battle in progress',`Forfeit the battle you are in and start this one? ${quitText()}`,'Forfeit and start','danger').then(ok=>{if(!ok){if(view==='home')render();return}if(B?.live){forfeit(B.me);battleDone()}if(o.mode?.ok&&!o.mode.ok())return;startBattle(o)});return}
  // A Wi-Fi challenge waiting for an answer: cancel it first, or the two battles would collide.
  if(NET.game&&!NET.game.started){askYesNo('Challenge waiting','Cancel your Wi-Fi challenge and battle the computer instead?','Cancel challenge').then(ok=>{if(!ok)return;leaveGame().then(()=>startBattle(o))});return}
  if(!o.quiet)window.scrollTo(0,0);const c={...cfg,...rtClock(),...(o.cfg||{})},mine=o.mine||battleTeam(),foe=o.foe||randomParty(mine,c.diff==='hard').slice(0,Math.max(1,mine.length));

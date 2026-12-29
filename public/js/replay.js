@@ -40,7 +40,7 @@ function rpExit(){const R=B?.replay;if(!R)return;R.auto=false;clearInterval(R.po
 function rpTakeOver(){const R=B?.replay;if(!R||B.busy||B.S.phase!=='choose')return;
  if(NET.game&&!NET.game.started){askYesNo('Challenge waiting','Cancel your Wi-Fi challenge and battle the computer instead?','Cancel challenge').then(ok=>{if(ok)leaveGame().then(rpTakeOver)});return}
  const me=R.rp.me|0,S0=structuredClone(B.S);
- S0.cfg={...S0.cfg,speed:cfg.speed,narr:cfg.narr,diff:R.rp.cfg?.diff||S0.cfg.diff||cfg.diff};S0.cfg.reveal=revealOn({...cfg,diff:S0.cfg.diff});const prev=R.prev;B=null;
+ S0.cfg={...S0.cfg,speed:cfg.speed,narr:cfg.narr,diff:R.rp.cfg?.diff||S0.cfg.diff||cfg.diff};S0.cfg.reveal=revealOn({...cfg,diff:S0.cfg.diff});B=null;
  const go1=()=>startBattle({state:structuredClone(S0),me,name:S0.sides[1-me].name,intro:`What if? You take over at turn ${S0.turn}. This practice battle doesn’t count in your record.`,
   mode:{k:'whatif',practice:true,label:'What if',againLabel:'Try again',again:()=>{B=null;go1()}}});go1()}
 function replayControls(){const R=B.replay,N=rpTurns(R),cur=R.idx[R.i],t=cur?.end?N:Math.min(N,cur?.turn||1),end=R.i>=R.rp.acts.length||B.S.phase==='over';

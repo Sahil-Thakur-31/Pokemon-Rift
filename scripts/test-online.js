@@ -92,7 +92,7 @@ async function main(){
   // 2. The host carries on and gets one step ahead while the guest is away.
   if(ready(a)){choose(a);await wait(120)}
   b=launch(sb);assert.equal(b.savedBattle()?.code,code,'the battle was saved');
-  await b.rejoinBattle();assert.equal(shot(b),before,'rejoined at the same turn');assert.equal(JSON.stringify(b.NET.game.acts),chosen,'kept the earlier choice');
+  await b.rejoinBattle();assert.equal(shot(b),before,'rejoined at the same turn');await until('seen as battling',()=>a.NET.peers.find(p=>p.peer===b.PEER)?.presence?.st==='battle');assert.equal(JSON.stringify(b.NET.game.acts),chosen,'kept the earlier choice');
   await until('host told it is back',()=>!a.state().gone&&a.hidden('#netNote'));
   const at=Math.max(a.state().S.d,b.state().S.d)+2;await playTo(a,b,at);same(a,b,'in step after the guest rejoined');
 

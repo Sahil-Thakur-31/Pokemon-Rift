@@ -2492,7 +2492,7 @@ span.tcSlot{background:#ffffff05;border:1px dashed var(--line)}.tcSlot.add{borde
 .twScout{margin:-4px 0 8px;padding:0 2px}.twScout>small{color:var(--mute);font-size:calc(11.5px*var(--fs))}
 .twScoutRow{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.twScoutRow span{width:40px;height:40px;background:var(--fill);border-radius:9px;display:grid;place-items:center;overflow:hidden}.twScoutRow .pokeart{width:36px;height:36px}
 .twMon{position:relative}.twMon.isLead{border-color:color-mix(in srgb,var(--gold) 45%,var(--line));box-shadow:0 0 0 1px color-mix(in srgb,var(--gold) 40%,transparent) inset}
-.twLead{position:absolute;top:5px;right:5px;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;padding:0;background:var(--fill);border:1px solid var(--line);color:var(--mute)}.twLead .ico{width:15px;height:15px}
+.twLead{position:absolute;top:4px;right:4px;width:40px;height:40px;min-height:0;border-radius:8px;display:grid;place-items:center;padding:0;background:var(--fill);border:1px solid var(--line);color:var(--mute)}.twLead .ico{width:15px;height:15px}
 @media(hover:hover){.twLead:hover{color:var(--gold);border-color:var(--gold)}}
 .twLeadTag{font-size:calc(11px*var(--fs));font-weight:800;color:#1a1205;background:var(--gold);border-radius:999px;padding:1px 7px;margin-top:2px}
 .twNext{display:flex;align-items:center;gap:5px;color:var(--mute);font-size:calc(12px*var(--fs));margin:-4px 0 8px}.twNext .ico{width:14px;height:14px;flex:none}
@@ -2587,7 +2587,7 @@ span.tcSlot{background:#ffffff05;border:1px dashed var(--line)}.tcSlot.add{borde
 .cupMatch>span{padding:7px 10px;font-size:calc(13.5px*var(--fs));font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cupMatch>span+span{border-top:1px solid var(--line)}
 .cupMatch .win{color:#4fd18b;background:#4fd18b14}.cupMatch .out{color:var(--mute);text-decoration:line-through;opacity:.7}
 .cupMatch.me{border-color:color-mix(in srgb,var(--gold) 50%,var(--line))}.cupMatch.live{border-color:#ff6b6b88}
-.cupActs{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:flex;gap:3px;padding:0!important;border:0!important}.cupActs .iconBtn{width:30px;height:30px;min-height:0;background:var(--fill)}.cupActs .ico{width:15px;height:15px}
+.cupActs{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:flex;gap:3px;padding:0!important;border:0!important}.cupActs .iconBtn{width:40px;height:40px;min-height:0;background:var(--fill)}.cupActs .ico{width:15px;height:15px}
 .cupTrophies{display:inline-flex;align-items:center;gap:5px;color:var(--gold);font-weight:800}.cupTrophies .ico{width:18px;height:18px}.cupTrophies span{color:var(--mute);font-weight:600;font-size:calc(12.5px*var(--fs))}
 .cupPage>.cupTrophies{margin-top:14px}
 .cupWin{display:grid;place-items:center;margin:6px 0}.cupWin .ico{width:56px;height:56px;color:var(--gold)}
@@ -2694,7 +2694,7 @@ span.tcSlot{background:#ffffff05;border:1px dashed var(--line)}.tcSlot.add{borde
 .hmRowTeam .tinyTeam{display:flex;gap:1px}.hmRowTeam .tiny{width:22px;height:22px}.hmRowTeam .tiny svg{width:26px;height:26px;margin:-2px}
 .hmRow>.ico{margin:0;color:var(--mute);width:16px;height:16px}
 @media(max-width:360px){.hmRowTeam{display:none}}
-.cupMatch.live>span:not(.cupActs){padding-right:44px}.cupMatch.live.host>span:not(.cupActs){padding-right:76px}
+.cupMatch.live>span:not(.cupActs){padding-right:52px}.cupMatch.live.host>span:not(.cupActs){padding-right:96px}
 .cupAway{font-style:normal;font-size:calc(11px*var(--fs));font-weight:800;color:#ff9b8a;background:#ff715e1f;border-radius:6px;padding:1px 5px;margin-left:4px}
 @media(max-width:480px){.cupBracket{grid-template-columns:minmax(0,1fr);overflow:visible}.cupRound{justify-content:flex-start}}
 /* Draft: the say line, Ban button and your picks stay in reach at the bottom while the pool scrolls */
@@ -2702,7 +2702,7 @@ span.tcSlot{background:#ffffff05;border:1px dashed var(--line)}.tcSlot.add{borde
 .dfDock .dfSay{margin:2px 0}.dfDock .dfGo{margin:2px 0 4px;min-height:44px}.dfDock .dfStrip{margin:0 0 4px}
 .dfAway{display:flex;align-items:center;gap:8px;margin:0;padding:8px 12px;border-radius:12px;background:#3a2a12;border:1px solid #7a5a22;color:#ffd590;font-weight:700;font-size:calc(14px*var(--fs))}.dfAway svg{width:18px;height:18px;flex:none}
 @media(min-width:700px){.dfStrip>div{grid-template-columns:repeat(6,minmax(0,84px))}.dfDock{grid-template-columns:1fr auto;align-items:center;column-gap:14px}.dfDock .dfSay{grid-column:1/-1}.dfDock .dfGo{grid-column:2;grid-row:2;min-width:180px}.dfDock .dfStrip{grid-column:1;grid-row:2}}
-.dfWho{position:absolute;left:4px;right:4px;bottom:4px;font-style:normal;font-size:calc(11px*var(--fs));font-weight:800;letter-spacing:.02em;text-transform:uppercase;color:#ffb4a8;background:#1a0d12e6;border-radius:6px;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dfWho.me{color:#b9c8ff}
+.dfWho{position:absolute;left:4px;right:4px;bottom:4px;font-style:normal;font-size:calc(11px*var(--fs));font-weight:800;letter-spacing:.02em;text-transform:uppercase;color:#ffb4a8;background:#1a0d12e6;border-radius:6px;padding:1px 4px;line-height:1.25;overflow-wrap:anywhere}.dfWho.me{color:#b9c8ff}
 .dfMon.ban{opacity:1;filter:none}.dfMon.ban>:not(.dfX):not(.dfWho){opacity:.35;filter:grayscale(1)}
 .dfClock{color:var(--gold);font-variant-numeric:tabular-nums}
 /* The game's own dropdown (cselOpen in ui.js): a bottom sheet on phones, a list under the box on wider screens. */
@@ -2766,7 +2766,7 @@ body:not([data-view=account]) footer{display:none}
 .rDep[inert]{opacity:.45}
 .sheetHead .teamsH{margin:0}
 /* Game modes: names clear of the bracket icons, compact host buttons, sized pictures, stat boxes on one row. */
-.cupMatch.live>span:not(.cupActs){padding-right:42px}.cupMatch.live.host>span:not(.cupActs){padding-right:76px}
+.cupMatch.live>span:not(.cupActs){padding-right:52px}.cupMatch.live.host>span:not(.cupActs){padding-right:96px}
 .cupSizes .seg button{min-width:52px;white-space:nowrap}.cupSizes{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
 .cupRules{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .qzMon svg{width:84px;height:84px}.qzMonOpt .qzMon svg{width:64px;height:64px}
@@ -2850,3 +2850,5 @@ body:not([data-view=account]) footer{display:none}
 /* Large text: Home's tiles use a second line instead of shortening their names. */
 [data-text=big] :is(.hmMode b,.hmMode small,.hmStat small){white-space:normal;overflow:visible;text-align:inherit}[data-text=big] .hmStat{align-content:start;text-align:center}
 [data-text=big] .rAdvT,[data-text=big] .rAdvT small{min-width:0;white-space:normal}
+/* Large text: long player names use a second line in the list of players. */
+[data-text=big] .pInfo>b{white-space:normal;flex-wrap:wrap;overflow-wrap:anywhere}

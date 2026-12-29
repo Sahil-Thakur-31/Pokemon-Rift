@@ -47,7 +47,7 @@ function dailyMine(){const t=dGet().days[dKey()];return t?{d:dKey(),ok:t.ok?1:0,
 // The puzzle is lost once its turns are used up.
 const dOver=(S,p)=>{if(S.phase==='over'||S.turn<=p.turns)return false;S.phase='over';S.winner=1;S.need=[false,false];S.wait=null;return true};
 // sv: a saved try to carry on with (resume.js).
-function dailyPlay(sv){sv=sv?.rec?sv:null;if(B?.live&&B.mode?.k==='daily'){view='battle';render();return}const p=sv?sv.rec.p:DLY.p;if(!p||p.k<0)return;if(!sv&&p.d!==dKey()){DLY.p=null;openMode('daily');render();return}const names=[cfg.me==='Guest'?myName():cfg.me,'Rift Keeper'],S=sv?sv.state:dBuild(p.d,p.k,names);if(!S)return;
+function dailyPlay(sv){sv=sv?.rec?sv:null;if(!sv)soloBack();if(B?.live&&B.mode?.k==='daily'){view='battle';render();return}const p=sv?sv.rec.p:DLY.p;if(!p||p.k<0)return;if(!sv&&p.d!==dKey()){DLY.p=null;openMode('daily');render();return}const names=[cfg.me==='Guest'?myName():cfg.me,'Rift Keeper'],S=sv?sv.state:dBuild(p.d,p.k,names);if(!S)return;
  startBattle({state:S,rec:{v:BATTLE_VERSION,names,p,acts:[]},...sv,name:'Rift Keeper',intro:`Daily Rift: win within 2 turns. The Rift Keeper announces each move. No critical hits, no damage rolls.`,
   mode:{k:'daily',p,practice:true,label:'Daily Rift',get againLabel(){return dGet().days[p.d]?.ok?'Play again':'Try again'},ai:dAI,
    start:()=>{const r=dGet(),t=r.days[p.d]||{ok:0,n:0};if(t.ok)return;t.n++;r.days[p.d]=t;dKeep(r);if(typeof lobbyPresence==='function')lobbyPresence()},

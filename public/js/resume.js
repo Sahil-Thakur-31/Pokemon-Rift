@@ -38,7 +38,7 @@ function soloKeep(){if(!B?.solo||!B.live||!B.rec||soloAway())return;ls.set('solo
 // Two open tabs share what is saved, so the open one keeps a pulse and its own mark; another tab leaves that battle alone.
 // A tab the browser put to sleep has no pulse. If another tab then opens its battle, the battle belongs to that one (soloBy).
 const soloAway=()=>{const r=ls.get('soloBy',null);return!!B?.solo&&!!r&&r.bid===B.solo.bid&&r.tab!==tabId};
-function soloMoved(){if(!B?.live||!soloAway())return;B=null;view='home';render();modal('<h3>Battle moved</h3><p>You opened this battle in another tab or window. Carry on there.</p><button id="mclose">OK</button>')}
+function soloMoved(){if(!B?.live||!soloAway())return;B=null;view='home';render();lobbyPresence();modal('<h3>Battle moved</h3><p>You opened this battle in another tab or window. Carry on there.</p><button id="mclose">OK</button>')}
 function soloBeat(){if(!B?.solo||!B.live)return;if(soloAway())return soloMoved();
  if(B.rec&&!ls.get('solo',null))ls.set('solo',{...B.solo,rec:B.rec}); // another tab's battle was saved here and has ended
  ls.set('soloAt',Date.now());try{sessionStorage.setItem('ca6_solo',String(B.solo.bid))}catch{}}

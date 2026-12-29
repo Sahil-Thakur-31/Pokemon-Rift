@@ -24,16 +24,17 @@ function dfAI(st,ai=1-st.me){const taken=dfTaken(st),free=st.pool.filter(i=>!tak
  if(dfTurn(st)===ai){const best=free.map(i=>[i,dfValue(i,st.picks[ai],st.picks[1-ai])]).sort((a,b)=>b[1]-a[1])[0];if(best)st.picks[ai].push(best[0])}}
 const dfBuilds=list=>list.map(i=>build(i));
 // ---------- against the computer ----------
-function draftAI(){if(B?.live)return leaveLive(B.mode?.k==='draft',draftAI);if(DRAFTM.st?.vs==='net'){openMode('draft');return}
+function draftAI(){soloBack();if(B?.live)return leaveLive(B.mode?.k==='draft',draftAI);if(DRAFTM.st?.vs==='net'){openMode('draft');return}
  if(NET.game&&!NET.game.started){askYesNo('Challenge waiting','Cancel your Wi-Fi challenge and draft against the computer?','Cancel challenge').then(ok=>{if(ok)leaveGame().then(draftAI)});return}const seed=Math.random()*2**31|0;
  DRAFTM.st=draftNew({seed,me:0,n:cfg.size,names:[cfg.me==='Guest'?myName():cfg.me,cfg.rival||'Rival'],vs:'ai',off:cfg.ban});dfAI(DRAFTM.st);openMode('draft');render()}
 const draftMode=()=>({k:'draft',label:'Draft',againLabel:'Draft again',again:draftAI});
 function dfStep(){const st=DRAFTM.st;if(!st)return;
  if(st.vs==='ai'){if(dfTurn(st)===1-st.me){if(!st.aiWait){st.aiWait=1;setTimeout(()=>{if(DRAFTM.st!==st)return;st.aiWait=0;dfAI(st);dfStep()},750)}render();return}
-  if(dfTotal(st)>=st.n*2&&!st.done){st.done=true;render();setTimeout(()=>{if(DRAFTM.st!==st)return;if(view!=='more'||MORE.page!=='draft'){st.done=false;return}
-   startBattle({cfg:{size:st.n},mine:dfBuilds(st.picks[st.me]),foe:dfBuilds(st.picks[1-st.me]),name:st.names[1-st.me],intro:`Draft battle! ${st.names[0]} versus ${st.names[1]}, teams picked from the same pool.`,
-    mode:draftMode()});if(B?.mode?.k==='draft'&&DRAFTM.st===st)DRAFTM.st=null},900);return}}
+  if(dfTotal(st)>=st.n*2&&!st.done){st.done=true;render();setTimeout(()=>{if(DRAFTM.st!==st)return;if(view!=='more'||MORE.page!=='draft'){st.done=false;return}dfFight(st)},900);return}}
  else dfSend(st);render()}
+// The battle after a draft against the computer. If another battle is kept instead, the drafted teams wait with a button.
+function dfFight(st){startBattle({cfg:{size:st.n},mine:dfBuilds(st.picks[st.me]),foe:dfBuilds(st.picks[1-st.me]),name:st.names[1-st.me],intro:`Draft battle! ${st.names[0]} versus ${st.names[1]}, teams picked from the same pool.`,
+  mode:{...draftMode(),start:()=>{if(DRAFTM.st===st)DRAFTM.st=null}}});if(DRAFTM.st===st&&!st.wait){st.wait=true;if(view==='more')render()}}
 function dfBan(){const st=DRAFTM.st;if(!st||st.bans[st.me].length||st.sel.length!==DRAFT_BANS)return;st.note='';st.bans[st.me]=[...st.sel];st.sel=[];dfStep()}
 function dfPick(id){const st=DRAFTM.st;if(!st||dfTurn(st)!==st.me||dfTaken(st).has(id)||!st.pool.includes(id))return;st.note='';st.picks[st.me].push(id);st.sel=[];st.pk=null;feelTap?.(true);dfStep()}
 // ---------- with a player on the Wi-Fi ----------
@@ -64,8 +65,8 @@ function dfTick(){const st=DRAFTM.st;if(!st||st.vs!=='net'){clearInterval(DRAFTM
 async function draftLeave(){const st=DRAFTM.st;DRAFTM.st=null;if(st?.vs==='net'&&NET.game?.code===st.code&&!NET.game.started){NET.game.left=true;try{await NET.game.g.presence({dq:1})}catch{}setTimeout(()=>leaveGame(),400)}render()}
 // ---------- page ----------
 function dfCard(st,id,taken){const s=SP[id],o=1-st.me,bm=st.bans[st.me].includes(id),bo=dfBanned(st)&&st.bans[o].includes(id),own=st.picks[0].includes(id)?0:st.picks[1].includes(id)?1:-1,sel=st.sel.includes(id)||st.pk===id,bst=s.bs.reduce((a,v)=>a+v,0);
- const cls=bm||bo?'ban':own>=0?(own===st.me?'mine':'theirs'):sel?'sel':'',who=bm&&bo?'Both':bm?'You':bo?esc(st.names[o]):'';
- return `<button type="button" class="dfMon ${cls}" data-df="${id}" data-info="s:${id}" ${taken.has(id)||bm?'aria-disabled="true"':''}><span class="dfPic">${sprite(build(id),false)}</span><b>${esc(s.n)}</b><span class="chips">${s.ty.map(t=>tchip(t)).join('')}</span><small>BST ${bst}</small>${cls==='ban'?`<i class="dfX">${icon('close')}</i><em class="dfWho${bm&&!bo?' me':''}">Banned · ${who}</em>`:''}</button>`}
+ const cls=bm||bo?'ban':own>=0?(own===st.me?'mine':'theirs'):sel?'sel':'',who=bm&&bo?'both':bm?'you':bo?esc(st.names[o]):'';
+ return `<button type="button" class="dfMon ${cls}" data-df="${id}" data-info="s:${id}" ${taken.has(id)||bm?'aria-disabled="true"':''}><span class="dfPic">${sprite(build(id),false)}</span><b>${esc(s.n)}</b><span class="chips">${s.ty.map(t=>tchip(t)).join('')}</span><small>BST ${bst}</small>${cls==='ban'?`<i class="dfX">${icon('close')}</i><em class="dfWho${bm&&!bo?' me':''}">By ${who}</em>`:''}</button>`}
 function dfStrip(st,s){const l=st.picks[s];return `<div class="dfStrip ${s===st.me?'me':'them'}"><span class="micro">${esc(st.names[s])}</span><div>${[...Array(st.n)].map((_,i)=>l[i]!=null?`<span class="dfSlot on" data-info="s:${l[i]}">${sprite(build(l[i]),false)}</span>`:`<span class="dfSlot"></span>`).join('')}</div></div>`}
 function draftV(){const st=DRAFTM.st,head=t=>`<div class="tgHead"><div>${modeBack()}<h2>Draft</h2></div>${t||''}</div>`;
  if(!st)return `<div class="morePage dfPage">${head()}<div class="runHero dfHero"><span class="runSpin">${icon('grid')}</span><h3>Build your team from a shared pool</h3>
@@ -75,12 +76,12 @@ function draftV(){const st=DRAFTM.st,head=t=>`<div class="tgHead"><div>${modeBac
  const say=!dfBanned(st)?(myBan?`${esc(st.names[o])} is banning…`:`Ban ${DRAFT_BANS} <span class="mute">${st.sel.length}/${DRAFT_BANS}</span>`):dfTotal(st)>=st.n*2?(st.vs==='net'?'Teams ready! Starting…':'Teams ready!'):turn===st.me?`${st.picks[o].length?`<span class="mute">${esc(st.names[o])} took ${esc(SP[st.picks[o].at(-1)].n)} ·</span> `:''}Your pick <span class="mute">${st.picks[st.me].length+1}/${st.n}</span>`:`${esc(st.names[o])} is picking…`;
  const away=st.vs==='net'&&NET.game?.code===st.code&&NET.game.away?`<p class="dfAway">${icon('wait')}${esc(st.names[o])} lost connection. Waiting for them to come back…</p>`:'';
  const act=!dfBanned(st)&&!myBan?`<button type="button" class="pri dfGo" id="dfBan" ${st.sel.length===DRAFT_BANS?'':'disabled'}>${icon('close')}Ban ${st.sel.length===DRAFT_BANS?st.sel.map(i=>esc(SP[i].n)).join(' & '):''}</button>`
-  :turn===st.me&&dfTotal(st)<st.n*2?`<button type="button" class="pri dfGo" id="dfPickGo" ${st.pk!=null&&!taken.has(st.pk)?'':'disabled'}>${icon('plus')}${st.pk!=null&&!taken.has(st.pk)?'Pick '+esc(SP[st.pk].n):'Tap a Pokémon to pick'}</button>`:'';
+  :turn===st.me&&dfTotal(st)<st.n*2?`<button type="button" class="pri dfGo" id="dfPickGo" ${st.pk!=null&&!taken.has(st.pk)?'':'disabled'}>${icon('plus')}${st.pk!=null&&!taken.has(st.pk)?'Pick '+esc(SP[st.pk].n):'Tap a Pokémon to pick'}</button>`:st.wait?`<button type="button" class="pri dfGo" id="dfFight">${icon('swords')}Battle</button>`:'';
  return `<div class="morePage dfPage">${head(`<button type="button" class="iconBtn quiet" id="dfQuit" aria-label="Leave draft" title="Leave draft">${icon('flag')}</button>`)}
  ${dfStrip(st,o)}${away}
  <div class="dfGrid">${st.pool.map(id=>dfCard(st,id,taken)).join('')}</div>
  <div class="dfDock"><p class="dfSay${turn===st.me||(!dfBanned(st)&&!myBan)?' you':''}">${say}<span id="dfClock" class="dfClock"></span></p>${st.note?`<p class="dfNote">${icon('clock')}${esc(st.note)}</p>`:''}${act}${dfStrip(st,st.me)}</div></div>`}
-function bindDraft(){const c=(id,f)=>{const e=$(id);if(e)e.onclick=f};{const st=DRAFTM.st;if(st?.vs==='ai'&&dfTotal(st)>=st.n*2&&!st.done)setTimeout(dfStep,0)}c('#dfAI',draftAI);c('#dfBan',dfBan);
+function bindDraft(){const c=(id,f)=>{const e=$(id);if(e)e.onclick=f};{const st=DRAFTM.st;if(st?.vs==='ai'&&dfTotal(st)>=st.n*2&&!st.done)setTimeout(dfStep,0)}c('#dfAI',draftAI);c('#dfFight',()=>dfFight(DRAFTM.st));c('#dfBan',dfBan);
  c('#dfQuit',()=>{const st=DRAFTM.st;if(st?.vs==='net')askYesNo('Leave the draft?','The challenge ends for both of you.','Leave','danger').then(y=>{if(y)draftLeave()});else draftLeave()});
  document.querySelectorAll('[data-df]').forEach(b=>b.onclick=()=>{const st=DRAFTM.st,id=+b.dataset.df;if(!st||dfTaken(st).has(id))return;
   if(!dfBanned(st)){if(st.bans[st.me].length)return;const k=st.sel.indexOf(id);if(k>=0)st.sel.splice(k,1);else if(st.sel.length<DRAFT_BANS)st.sel.push(id);else{st.sel.shift();st.sel.push(id)}render();return}

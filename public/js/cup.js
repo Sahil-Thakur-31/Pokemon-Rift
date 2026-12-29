@@ -67,6 +67,8 @@ function cupResult(G,S){const k=G.cup,me=G.host?0:1;if(!k||S.winner==null)return
  if(S.winner<0){const key=`${k.id}-${k.r}-${k.m}`;CUP.draws??=cupOwn.get('draws')||{};CUP.draws[key]=(CUP.draws[key]|0)+1;cupOwn.set('draws',Object.fromEntries(Object.entries(CUP.draws).slice(-40)));CUP.asked=null;CUP.drew=key;return}const w=S.winner===me?k.me:k.op;G.win=S.winner;G.ff=S.forfeit??null;CUP.res=[...CUP.res.filter(x=>!(x[1]===k.r&&x[2]===k.m)),[k.id,k.r,k.m,w]].slice(-6);cupOwn.set('res',CUP.res);CUP.last=G;if(CUP.host)cupHostTick()}
 // Called with the nearby list: the host updates the bracket; players hear about their next match and the final.
 function cupLobby(){cupRestore();if(CUP.host)cupHostTick();const c=cupMine();
+ // Waiting in the room of a match that has a winner by now (the opponent left, or the host settled it), or of a cup that is gone: out of it.
+ {const G=NET.game,k=G&&!G.started&&!B?.live?G.cup:null;if(k&&(c?.id===k.id?c.rd[k.r]?.[k.m]?.[2]!=null:!CUP.id))leaveGame()}
  // A joined cup that hasn't been seen for 25 s is let go (its host closed it or left). One already being played is picked up again below
  // when its host comes back.
  if(!c){if(CUP.id&&!CUP.host&&NET.status!=='off'&&Date.now()-(CUP.seenAt||0)>25e3)cupDrop(CUP.st==='run'?'The host closed the game or left the Wi-Fi. If they come back, you’re still in the cup.':'The cup ended: its host closed it or left the Wi-Fi.');cupRefresh();return}

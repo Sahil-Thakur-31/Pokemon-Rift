@@ -718,20 +718,20 @@ const rivalName=r=>esc(r.names[r.host?1:0]);
 function rejoinBox(){const r=B?.live&&!B.solo||NET.game?null:savedBattle();
  return r?`<div class="announce" style="margin-top:12px">Unfinished battle against ${rivalName(r)}<div class="row" style="margin-top:8px"><button class="pri" id="rejoin">Rejoin</button></div></div>`:''}
 function offerRejoin(){const r=savedBattle();if(!r||B?.live)return;
- modal(`<h3>Unfinished battle</h3><p>You were playing ${rivalName(r)}. Rejoin to carry on from the same turn. They need to be on the same Wi-Fi.</p><div class="row"><button class="pri" id="rjoin">Rejoin</button><button id="mclose">Later</button></div>`,()=>{$('#rjoin').onclick=()=>{closeModal();rejoinBattle()};$('#mclose').onclick=()=>{closeModal();if(soloBack())render()}})}
+ modal(`<h3>Unfinished battle</h3><p>You were playing ${rivalName(r)}. Rejoin to carry on from the same turn. They need to be on the same Wi-Fi.</p><div class="row"><button class="pri" id="rjoin">Rejoin</button><button id="mclose">Later</button></div>`,()=>{$('#rjoin').onclick=()=>{const h=soloHeld;soloHeld=false;closeModal();soloHeld=h;rejoinBattle()}})}
 async function rejoinBattle(){const r=savedBattle(true);if(!r||B?.live&&!B.solo)return;
  if(B?.live)soloHold(); // the battle against the computer waits
  if(NET.game)await leaveGame();
  startNet();const me=r.host?0:1,g=await NET.room.join('ca6-'+r.code.toLowerCase());
  const G=NET.game={code:r.code,host:r.host,g,acts:r.acts||{},seed:r.seed,started:true,peer:r.peer,rec:r,cup:r.cup||null,draft:!!r.draft};
  await g.presence({dexVersion:BATTLE_VERSION,nm:myName(),host:r.host,seed:r.host?r.seed:null,cfg:r.host?r.cfg:null,team:r.teams[me],kit:r.kits[me],acts:G.acts,vs:r.peer});
- openBattle(G);if(B.S.phase==='over'){B.live=false;dropBattle(G);reportOnline(G,B.S)}else keepBattle(G);B.sent=G.acts[B.S.d]!=null;feed(`You rejoined the battle at turn ${B.S.turn}.`,'t');controls();
+ openBattle(G);if(B.S.phase==='over'){B.live=false;dropBattle(G);reportOnline(G,B.S)}else keepBattle(G);lobbyPresence();B.sent=G.acts[B.S.d]!=null;feed(`You rejoined the battle at turn ${B.S.turn}.`,'t');controls();
  g.onPeers(c=>gamePeers(c.peers))}
 // Another tab rejoined this battle with the same saved identity: stop here so the two don't fight over it.
 function battleMoved(){const G=NET.game;if(!B?.online||!B.live||!G?.rec)return;const r=ls.get('online',null);
  if(!r||r.nonce!==G.rec.nonce||r.owner===tabId)return;
  try{sessionStorage.removeItem('ca6_online')}catch{}
- const old=NET.game;B=null;NET.game=null;old?.g.leave().catch(()=>{});view='online';render();modal('<h3>Battle moved</h3><p>You rejoined this battle in another tab or window. Carry on there.</p><button id="mclose">OK</button>')}
+ const old=NET.game;B=null;NET.game=null;old?.g.leave().catch(()=>{});view='online';render();lobbyPresence();modal('<h3>Battle moved</h3><p>You rejoined this battle in another tab or window. Carry on there.</p><button id="mclose">OK</button>')}
 // One line above the controls that says who is offline, if anyone.
 function netNote(){const el=$('#netNote');if(!el)return;let t='';const clk=s=>`<span class="netClk" aria-hidden="true">${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}</span>`;
  if(B?.online&&B.live){const c=claimIn(),nm=esc(B.S.sides[1-B.me].name);if(NET.status==='off')t=(NET.via==='wifi'?'<b>Connection lost.</b> It reconnects by itself. ':'<b>No Wi-Fi.</b> Reconnect to carry on. ')+(B.sent?'Your choice is saved and will be sent when you are back.':'You can still choose your next move.');
